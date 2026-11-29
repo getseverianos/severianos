@@ -28,6 +28,9 @@ Website: <https://getseverianos.github.io/severianos/>
 ## What you get
 
 - **Sway** with Waybar, foot, fuzzel, mako, swaylock, swayidle — preconfigured
+- **It is finished where it counts:** thumbnails in the file manager, "extract
+  here" on an archive, emoji that are emoji, PDFs in zathura rather than a
+  browser, and a text file that opens when you click it
 - **Fuligin** theme across boot menu, console, login, desktop, GTK apps and terminal
 - **sevbrowser** — Firefox with telemetry, studies, Pocket and sponsored content
   switched off, a local start page and lean defaults (check: `about:policies`)
@@ -60,6 +63,7 @@ Website: <https://getseverianos.github.io/severianos/>
   | `sevrec`      | record the screen (Super+Shift+R)                      |
   | `sevosd`      | the volume, brightness and playback display            |
   | `sevbench`    | measure memory, disk and boot time the same way        |
+  | `sevedit`     | open a text file in your terminal editor               |
   | `sevwelcome`  | the short setup on the first login                     |
   | `sevbrowser`  | the browser (Ctrl+B, also Super+Shift+B)               |
   | `sevkeyboard` | pick a keyboard layout (Super+F2)                      |

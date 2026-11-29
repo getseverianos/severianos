@@ -75,6 +75,27 @@ have it through `pacman -Syu`; this is the first medium that carries it.
 - Displays are arranged with `sevdisplay` and remembered per profile; closing
   the laptop lid turns the internal screen off
 
+### The desktop is finished where it was not
+
+These were not missing features, they were holes. A double click that does
+nothing teaches people the system is unfinished, and five of them were open.
+
+- **Emoji.** We shipped Noto but not Noto's emoji, which is a separate
+  package, so every emoji on every page was an empty box
+- **Thumbnails.** A folder of photos in the file manager was a wall of
+  identical icons. Images, video and PDFs show themselves now
+- **Archives.** Right-clicking a zip offered nothing and `unzip` was not even
+  installed. "Extract here" works, and so do zip, tar, xz, zstd, 7z and rar
+- **PDFs** open in zathura, which weighs a few megabytes, starts instantly,
+  reads with the keyboard and wears Fuligin like everything else — instead of
+  starting a whole browser to read one page. Ctrl+R inverts a page for reading
+  in the dark, in our palette rather than grey
+- **Text files** open in your terminal editor through `sevedit`, because
+  double-clicking a `.txt` used to do nothing. There is still no graphical
+  editor, on purpose
+- `xdg-utils` is named explicitly now: it is how a program says "open this
+  with whatever handles it"
+
 ### Tuning you can see and change
 
 - The kernel settings are settings now, not a file to edit: `sevconf list
@@ -126,6 +147,10 @@ have it through `pacman -Syu`; this is the first medium that carries it.
   be published. `sevconf render TEMPLATE` produces those copies, and
   `sevconf verify-defaults` runs against a checkout as well as an installed
   system
+- `sevbench --save` records whether a run was a baseline at all — long enough
+  after login, nothing heavy running — so a figure cannot be mistaken for one
+  later. `scripts/release-check.sh` turns three such runs plus the hardware
+  and log checks into one block
 - `build.sh release` checks that every file arrived on GitHub
 
 ## 0.1.0 — 2026-11-09

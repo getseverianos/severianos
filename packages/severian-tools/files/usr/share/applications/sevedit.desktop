@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Comment=Open a text file in the terminal editor
+Exec=sevedit %F
+Icon=text-editor
+Terminal=false
+NoDisplay=true
+MimeType=text/plain;text/markdown;text/x-shellscript;application/x-shellscript;application/json;text/csv;text/x-log;
+Categories=Utility;TextEditor;

@@ -41,7 +41,23 @@ echo
 if [[ ${1:-} == --save ]]; then
     f=${XDG_STATE_HOME:-$HOME/.local/state}/severian/bench.tsv
     mkdir -p "${f%/*}"
-    [[ -s $f ]] || printf 'date\tversion\tkernel\tram_mib\tdisk_mib\tboot\tpackages\tuptime_s\n' > "$f"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F_%H:%M)" "$ver" "$(uname -r)" "$ram" "$disk" "${boot:-?}" "$pkgs" "$up" >> "$f"
-    printf '  %ssaved to %s%s\n\n' "$m" "${f/#$HOME/\~}" "$r"
+    # "clean" records whether this run was a baseline at all: long enough after
+    # login and nothing heavy running. A number whose provenance is not written
+    # down cannot be trusted later, and we have published a wrong one before.
+    head='date\tversion\tkernel\tram_mib\tdisk_mib\tboot\tpackages\tuptime_s\tclean'
+    if [[ -s $f ]] && [[ $(head -n1 "$f") != $(printf '%b' "$head") ]]; then
+        mv -f "$f" "$f.old"
+        printf '  %sthe old %s had different columns, moved to bench.tsv.old%s\n' "$m" "${f##*/}" "$r"
+    fi
+    [[ -s $f ]] || printf '%b\n' "$head" > "$f"
+    clean=1
+    (( up < 120 )) && clean=0
+    (( busy ))     && clean=0
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%F_%H:%M)" "$ver" "$(uname -r)" \
+        "$ram" "$disk" "${boot:-?}" "$pkgs" "$up" "$clean" >> "$f"
+    if (( clean )); then
+        printf '  %ssaved to %s as a baseline run%s\n\n' "$m" "${f/#$HOME/\~}" "$r"
+    else
+        printf '  %ssaved to %s, but marked as not a baseline%s\n\n' "$m" "${f/#$HOME/\~}" "$r"
+    fi
 fi

@@ -11,6 +11,26 @@
 The package repo has to be public from the start: pacman cannot download
 release files from a private repository.
 
+## Before an ISO release
+
+An image carries numbers we print in public — memory after login and disk
+after installation — so they get measured before the image is built, not
+guessed afterwards. We have published a wrong one before.
+
+Three times: reboot, log in, open one terminal, **wait two minutes**, then
+
+    sevbench --save
+
+`sevbench` writes into `bench.tsv` whether a run was a baseline at all: long
+enough after login, nothing heavy running. A figure whose circumstances are
+not written down cannot be judged a week later, and the column is there so
+nobody has to remember.
+
+Two things only change on the day the image goes out, never before, because
+both announce a version that would not yet be downloadable: `VERSION`, which
+reaches installed systems through os-release, and anything under `site/`,
+which the Pages workflow publishes on every push.
+
 ## The signing key
 
 SeverianOS is signed with

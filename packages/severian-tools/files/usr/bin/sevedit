@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# sevedit — open a text file in the terminal editor
+#
+# This exists so that double-clicking a text file in the file manager does
+# something. There is no graphical editor in SeverianOS on purpose; this opens
+# the one you already use in a terminal window.
+#
+#   sevedit FILE...        open them
+#   EDITOR=vim sevedit x   use a different editor for this call
+set -uo pipefail
+
+term=${TERMINAL:-foot}
+command -v "$term" >/dev/null || term=foot
+editor=${EDITOR:-}
+if [[ -z $editor ]]; then
+    for e in nano vim vi; do command -v "$e" >/dev/null && { editor=$e; break; }; done
+fi
+[[ -n $editor ]] || {
+    command -v notify-send >/dev/null &&
+        notify-send -a sevedit "No editor found" "Install nano or vim, or set EDITOR"
+    printf 'sevedit: no editor found (tried $EDITOR, nano, vim, vi)\n' >&2
+    exit 1
+}
+exec "$term" -- "$editor" "$@"
