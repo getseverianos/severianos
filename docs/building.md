@@ -84,7 +84,11 @@ It refuses to let three mistakes out of the door:
 
   It needs neither the network nor root: it borrows this machine's synced
   databases, puts the freshly built repo beside them, and resolves against an
-  **empty** local database — which is what `pacstrap` faces. Resolving against
+  **empty** local database — which is what `pacstrap` faces. The generated
+  config drops the `[severian]` section this machine already has, because that
+  one points at the published repo and demands a signature our freshly built
+  database does not carry — and two sections of one name make pacman refuse
+  the second as already registered. Resolving against
   the installed system would hide a provider question behind a package that
   happens to be installed already. The set it resolves is every package
   `sevinstall` can pacstrap, optional paths included.

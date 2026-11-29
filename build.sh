@@ -252,9 +252,14 @@ verify() {
     cp /var/lib/pacman/sync/*.db "$dbp/sync/" 2>/dev/null
     cp "$REPO/severian.db.tar.zst" "$dbp/sync/severian.db" ||
         die "no repo database in $REPO – ./build.sh repo"
-    { cat /etc/pacman.conf
-      printf '\n[severian]\nSigLevel = Never\nServer = file://%s\n' "$REPO"
-    } > "$cfg"
+    # Drop any [severian] this machine already has: ours is the freshly built
+    # one and it is unsigned, while the installed system's section demands a
+    # signature. Two sections of the same name also make pacman refuse the
+    # second one as "already registered".
+    awk '/^[[:space:]]*\[severian\]/ { skip = 1; next }
+         /^[[:space:]]*\[/           { skip = 0 }
+         !skip' /etc/pacman.conf > "$cfg"
+    printf '\n[severian]\nSigLevel = Never\nServer = file://%s\n' "$REPO" >> "$cfg"
     # the whole set the installer can pacstrap, every optional path included
     resolved=$(pacman --config "$cfg" --dbpath "$dbp" -Sp \
                    base linux linux-firmware amd-ucode intel-ucode \
