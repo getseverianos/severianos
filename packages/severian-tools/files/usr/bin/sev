@@ -4,7 +4,10 @@
 set -uo pipefail
 
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}/sev/settings
-PROMISE_MIB=572   # 600 MB after login, see README
+# Not a promise, a regression alarm: the measured baseline on a T440p runs
+# 570-700 MiB, so warning at 572 would fire on a healthy system and teach
+# people to ignore warnings. Raise it only with a sevbench number in hand.
+RAM_WARN_MIB=900
 MASCOT=1
 if [[ -f $CONF ]] && grep -qx 'mascot=off' "$CONF"; then MASCOT=0; fi
 
@@ -105,7 +108,7 @@ doctor() {
     else good "disk ${use}% used"; fi
 
     mem=$(mem_used)
-    if ((mem > PROMISE_MIB)); then warn "ram ${mem} MiB used (SeverianOS aims for < $PROMISE_MIB MiB after login)"; hint "sev mem shows where it goes"
+    if ((mem > RAM_WARN_MIB)); then warn "ram ${mem} MiB used, more than expected after login"; hint "sev mem shows where it goes, sevbench measures the baseline"
     else good "ram ${mem} MiB used"; fi
 
     if [[ -e /var/lib/pacman/db.lck ]] && ! pgrep -x pacman >/dev/null; then
@@ -187,6 +190,48 @@ fix() {
 }
 
 # --- mem -----------------------------------------------------------------
+tune() {
+    head_ "sev tune"
+    local f=/etc/sysctl.d/90-severian.conf
+    if [[ ! -r $f ]]; then
+        f=/usr/lib/sysctl.d/90-severian.conf
+        [[ -r $f ]] || { warn "no tuning file found"; echo; return 0; }
+    fi
+    printf '  %sfrom %s%s\n\n' "$M" "$f" "$R"
+
+    # Read the keys out of the generated file instead of keeping a list here,
+    # so a new setting in the schema shows up without touching this script.
+    local key want live
+    while read -r key want; do
+        live=$(sysctl -n "$key" 2>/dev/null) || { warn "$key is not a setting this kernel has"; continue; }
+        # sysctl prints tabs between multiple values; compare the first word
+        live=${live%%[[:space:]]*}
+        if [[ $live == "$want" ]]; then
+            good "$(printf '%-34s %s' "$key" "$live")"
+        else
+            warn "$(printf '%-34s %s' "$key" "$live")"
+            hint "the file says $want — not applied yet: sudo sysctl --system"
+        fi
+    done < <(sed -n 's/^\([a-z][a-z0-9._-]*\)[[:space:]]*=[[:space:]]*\(.*\)$/\1 \2/p' "$f")
+
+    echo
+    echo "  disks:"
+    local d dev sched active kind
+    for d in /sys/block/*/queue/scheduler; do
+        [[ -r $d ]] || continue
+        dev=${d#/sys/block/}; dev=${dev%%/*}
+        case $dev in loop*|ram*|zram*|sr*) continue ;; esac
+        sched=$(<"$d")
+        # the kernel marks the active one in brackets
+        active=$(grep -o '\[[^]]*\]' <<<"$sched" | tr -d '[]')
+        kind=rotating
+        [[ $(cat "/sys/block/$dev/queue/rotational" 2>/dev/null) == 0 ]] && kind=solid-state
+        printf '    %-10s %-12s %s%s%s\n' "$dev" "${active:-none}" "$M" "$kind" "$R"
+    done
+    echo
+    printf '  %ssevconf list tune   shows the settings · sevconf set --system KEY VALUE%s\n\n' "$M" "$R"
+}
+
 mem() {
     head_ "sev mem"
     free -m | awk '/^Mem:/ {printf "  used %s MiB · cache %s MiB · available %s MiB\n", $3, $6, $7}'
@@ -240,6 +285,7 @@ usage: sev [command]
   clean      free disk space (package cache, old logs, unused packages)
   fix        repair common problems (stale pacman lock)
   mem        where the memory goes
+  tune       kernel settings: what is set and what the kernel has
   dirs       check the home folders (sevdirs)
   bench      measure ram, disk and boot time (sevbench)
   rollback   undo the last update (btrfs installs)
@@ -260,6 +306,7 @@ case ${1:-} in
     clean)     clean ;;
     fix)       fix ;;
     mem)       mem ;;
+    tune)      tune ;;
     dirs)      shift; run_or_say sevdirs "$@" ;;
     bench)     shift; run_or_say sevbench "$@" ;;
     rollback)  shift; rollback "$@" ;;

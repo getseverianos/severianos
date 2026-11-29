@@ -151,7 +151,7 @@ verify() {
     (( ${#pkgs[@]} )) || die "no packages in $REPO"
 
     local work=$BUILD/verify p name f
-    rm -rf "$work"; mkdir -p "$work"
+    rm -rf "$work"; mkdir -p "$work" "$work/home"
 
     # 1. every shipped script must at least parse
     local bad=0
@@ -213,6 +213,25 @@ verify() {
         die "$(wc -l < "$work/foreign") file(s) already belong to another package"
     fi
     ok "no file belongs to another package"
+
+    # 5. the defaults must render exactly the files we ship. sevconf can check
+    #    this against a checkout, so the drift is caught here and not after
+    #    someone installs it.
+    local cfg=$ROOT/packages/severian-config/files
+    local sevconf=$ROOT/packages/severian-tools/files/usr/bin/sevconf
+    if [[ -x $sevconf && -d $cfg/usr/share/severian ]]; then
+        local out
+        if out=$(SEVCONF_SHARE=$cfg/usr/share/severian \
+                 SEVCONF_SKEL=$cfg/etc/skel \
+                 SEVCONF_ROOT=$cfg \
+                 SEVCONF_SYSFILE=$work/system.toml \
+                 HOME=$work/home "$sevconf" verify-defaults 2>&1); then
+            ok "the defaults render the files we ship"
+        else
+            sed 's/^/  /' <<<"$out" >&2
+            die "a shipped file no longer matches what the defaults render"
+        fi
+    fi
 }
 
 iso() {

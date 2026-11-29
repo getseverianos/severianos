@@ -1,6 +1,8 @@
 # SeverianOS · where generated files go
-#   template | destination | scope | reload
-# ~ is the user's home. reload: sway, waybar, mako, idle, night, logind, none
+#   template | destination | scope | reload | shipped default (machine targets)
+# ~ is the user's home. reload: sway, waybar, mako, idle, night, logind, sysctl,
+#   udev, none. The fifth column says where the package's own copy lives, so
+#   verify-defaults can prove the two agree.
 sway.conf            | ~/.config/sway/config.d/50-severian.conf | user   | sway
 foot.ini             | ~/.config/foot/foot.ini                  | user   | none
 fuzzel.ini           | ~/.config/fuzzel/fuzzel.ini              | user   | none
@@ -14,3 +16,5 @@ gtk4.ini             | ~/.config/gtk-4.0/settings.ini           | user   | none
 idle.conf            | ~/.config/sev/idle.conf                  | user   | idle
 night.conf           | ~/.config/sev/night.conf                 | user   | night
 logind-lid.conf      | /etc/systemd/logind.conf.d/50-severian.conf | system | logind
+sysctl.conf          | /etc/sysctl.d/90-severian.conf | system | sysctl | /usr/lib/sysctl.d/90-severian.conf
+iosched.rules        | /etc/udev/rules.d/60-severian-iosched.rules | system | udev | /usr/lib/udev/rules.d/60-severian-iosched.rules

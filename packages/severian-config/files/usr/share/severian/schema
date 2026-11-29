@@ -6,7 +6,7 @@
 #          system  settings that belong to the machine (need root)
 #
 # Everything the system generates comes from here. Adding a setting means
-# adding one line and using @key@ in a template.
+# adding one line and using {{key}} in a template.
 
 # ── Look ──────────────────────────────────────
 look.accent        | color  | b5523b | user   | accent colour, the ember
@@ -73,6 +73,26 @@ idle.sleep_min      | int | 0  | user | minutes until the machine sleeps, 0 = ne
 night.temp | int    | 4000  | user | colour temperature at night, in kelvin
 night.from | string | 20:00 | user | warm from
 night.to   | string | 07:00 | user | warm until
+
+# ── Tuning ────────────────────────────────────
+# These are deliberately modest. Every value here has a reason we can give,
+# and the popular tweaks we could not justify on our hardware are absent on
+# purpose: raising the network backlog or the file handle limit does nothing
+# measurable on a desktop, and forcing SATA links to full power costs a
+# laptop battery life for no gain. Units are human; the kernel units are
+# derived from them.
+tune.swappiness          | int  | 180   | system | how readily the kernel swaps, 0-200; high is right when swap is compressed RAM
+tune.vfs_cache_pressure  | int  | 50    | system | how readily directory and inode caches are dropped; lower keeps them longer
+tune.page_cluster        | int  | 0     | system | pages read per swap-in, as a power of two; 0 suits zram
+tune.watermark_boost     | int  | 0     | system | extra reclaim after fragmentation; pointless with zram
+tune.watermark_scale     | int  | 125   | system | how early reclaim starts, in tenths of a percent of memory
+tune.dirty_mb            | int  | 256   | system | megabytes of unwritten data before a write has to wait
+tune.dirty_background_mb | int  | 64    | system | megabytes before the kernel starts writing out in the background
+tune.writeback_sec       | int  | 15    | system | seconds before unwritten data is flushed anyway
+tune.nmi_watchdog        | bool | false | system | the NMI watchdog, a hang detector; off saves a timer per core
+tune.iosched_hdd  | enum:bfq,mq-deadline,kyber,none | bfq         | system | I/O scheduler for spinning disks
+tune.iosched_ssd  | enum:bfq,mq-deadline,kyber,none | mq-deadline | system | I/O scheduler for SATA SSDs and SD cards
+tune.iosched_nvme | enum:none,mq-deadline,kyber     | none        | system | I/O scheduler for NVMe
 
 # ── Machine ───────────────────────────────────
 power.lid    | enum:suspend,lock,ignore,hibernate | suspend | system | closing the lid on battery

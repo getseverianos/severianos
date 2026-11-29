@@ -12,12 +12,15 @@ It is small on purpose:
 
 | measured on a ThinkPad T440p (i5-4300M, 8 GB) | |
 |---|---|
-| memory after login (`free`, one terminal open) | **under 600 MB** |
+| memory in use after login (one terminal, nothing else) | **570–700 MB** |
 | disk after installation | **4.3 GB** |
 
-Every new feature has to justify its weight against these numbers.
+Every new feature has to justify its weight against these numbers. `sevbench`
+measures them on your own machine the same way every time, so you can check.
 
 <!-- screenshots: docs/screenshots/desktop.png, docs/screenshots/apps.png -->
+
+Website: <https://getseverianos.github.io/severianos/>
 
 > SeverianOS is not affiliated with or endorsed by Arch Linux.
 > Please report SeverianOS issues here, not on the Arch forums or bug tracker.
@@ -31,15 +34,33 @@ Every new feature has to justify its weight against these numbers.
 - **greetd + tuigreet** login, **PipeWire** audio, **NetworkManager** (iwd),
   **Bluetooth**, **power profiles**
 - **zram** swap and **systemd-oomd**, so low-memory machines stay responsive
+- **One place for settings:** two TOML files hold what you chose, everything
+  else is generated from them — and a file you edited by hand is never
+  overwritten behind your back
+- **Snapshots before every update** on btrfs, and one command back if an
+  update goes wrong
 - **systemd-boot** on UEFI, GRUB on legacy BIOS, optional full-disk encryption
 - **Signed updates** from the SeverianOS repository, on top of Arch Linux
 - Small tools of its own:
 
   | tool          | does                                                   |
   |---------------|--------------------------------------------------------|
+  | `sev`         | how the system is doing, as an ember in the bar        |
   | `sevinstall`  | the installer (ext4 or btrfs, optional encryption)     |
-  | `sevupdate`   | update the system; the bar shows pending updates       |
+  | `sevupdate`   | update the system, with a snapshot first on btrfs      |
+  | `sevconf`     | every setting: `list`, `get`, `set`, `diff`, `undo`    |
+  | `sevsettings` | the same from a menu (Super+Comma)                     |
   | `sevconfig`   | compare your configs with the defaults, restore them   |
+  | `sevsnap`     | snapshots on btrfs; `sev rollback` goes back           |
+  | `sevpkg`      | search, install and remove packages (Super+Shift+A)    |
+  | `sevdisplay`  | arrange screens, saved per profile (Super+Shift+P)     |
+  | `sevdirs`     | keep the home folders English, repair an older install |
+  | `sevclip`     | clipboard history (Super+Shift+V)                      |
+  | `sevnight`    | night light, automatic or always (Super+Shift+N)        |
+  | `sevrec`      | record the screen (Super+Shift+R)                      |
+  | `sevosd`      | the volume, brightness and playback display            |
+  | `sevbench`    | measure memory, disk and boot time the same way        |
+  | `sevwelcome`  | the short setup on the first login                     |
   | `sevbrowser`  | the browser (Ctrl+B, also Super+Shift+B)               |
   | `sevkeyboard` | pick a keyboard layout (Super+F2)                      |
   | `sevhelp`     | the shortcuts, from your own config (Super+F1)         |
@@ -60,6 +81,11 @@ Every new feature has to justify its weight against these numbers.
 - Before you install, read [docs/known-issues.md](docs/known-issues.md)
 
 ## Install
+
+> The image on the releases page is still **0.1.0**. Everything described
+> above is in the SeverianOS repository already and reaches an installed
+> system with the first `sevupdate`. The 0.8.0 image that carries all of it
+> is being prepared — see [CHANGELOG.md](CHANGELOG.md).
 
 1. Download the ISO from the releases page and check it
    (`sha256sum -c severianos-*.iso.sha256`).

@@ -19,22 +19,28 @@
 #   sevconf export                 the effective settings as TOML
 #   sevconf edit                   open the file in $EDITOR, then apply
 #   sevconf schema                 every key with type and default
+#   sevconf render TEMPLATE        the template with nothing but the defaults
 #   sevconf verify-defaults        prove the defaults match the shipped files
 #
 # The file format is TOML with one dotted key per line:
 #   look.accent = "7f9a65"
 set -uo pipefail
 
-SHARE=/usr/share/severian
+# Overridable so the build can run "sevconf verify-defaults" against a repo
+# checkout instead of only against an installed system. Nothing but the build
+# and the test harness ever sets these.
+SHARE=${SEVCONF_SHARE:-/usr/share/severian}
 SCHEMA=$SHARE/schema
 TARGETS=$SHARE/targets
 TPL=$SHARE/templates
-SYSFILE=/etc/severian/system.toml
+SYSFILE=${SEVCONF_SYSFILE:-/etc/severian/system.toml}
 USRFILE=${XDG_CONFIG_HOME:-$HOME/.config}/severian/user.toml
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/severian
 GEN=$STATE/gen
 MANIFEST=$STATE/manifest
-SKEL=/etc/skel
+SKEL=${SEVCONF_SKEL:-/etc/skel}
+# prefix for system paths, so the build can check against a checkout
+ROOT=${SEVCONF_ROOT:-}
 
 e=$'\e[38;2;181;82;59m'; f=$'\e[38;2;216;210;198m'
 m=$'\e[38;2;111;106;98m'; b=$'\e[38;2;201;166;107m'; r=$'\e[0m'
@@ -99,8 +105,26 @@ build_map() {
         done
     fi
     # last wins
-    awk -F'\t' '{ V[$1] = $2 } END { for (k in V) print k "\t" V[k] }' "$out"
+    awk -F'\t' '{ V[$1] = $2 } END { for (k in V) print k "\t" V[k] }' "$out" | derive
     rm -f "$out"
+}
+
+# Keys the templates need in kernel units, worked out from the human ones in
+# the schema. A template only substitutes, so arithmetic belongs here.
+derive() {
+    awk -F'\t' '
+        { V[$1] = $2; print }
+        END {
+            if ("tune.dirty_mb" in V)
+                print "tune.dirty_bytes\t" V["tune.dirty_mb"] * 1048576
+            if ("tune.dirty_background_mb" in V)
+                print "tune.dirty_background_bytes\t" V["tune.dirty_background_mb"] * 1048576
+            if ("tune.writeback_sec" in V)
+                print "tune.writeback_cs\t" V["tune.writeback_sec"] * 100
+            if ("tune.nmi_watchdog" in V)
+                print "tune.nmi_watchdog_n\t" (V["tune.nmi_watchdog"] == "true" ? 1 : 0)
+        }
+    '
 }
 
 value_of() { awk -F'\t' -v k="$1" '$1 == k { print $2 }' "$tmp/map"; }
@@ -141,10 +165,10 @@ targets_tsv() {
     awk -F'|' -v home="$HOME" '
         /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
         {
-            for (i = 1; i <= 4; i++) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i) }
+            for (i = 1; i <= 5; i++) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i) }
             dest = $2
             sub(/^~/, home, dest)
-            print $1 "\t" dest "\t" $3 "\t" $4
+            print $1 "\t" dest "\t" $3 "\t" $4 "\t" $5
         }' "$TARGETS"
 }
 
@@ -201,13 +225,14 @@ ours() {
 
 # ── render everything into $tmp/new, pristine into $tmp/old_default ──
 prepare() {
+    local all=${1:-0}            # 1 = render every scope, for verify-defaults
     tmp=${tmp:-$(mktemp -d)}
     mkdir -p "$tmp/new" "$tmp/pristine"
     build_map 0 > "$tmp/map"
     build_map 1 > "$tmp/map.pristine"
-    local name dest scope reload
-    while IFS=$'\t' read -r name dest scope reload; do
-        in_scope "$scope" || continue
+    local name dest scope reload ships
+    while IFS=$'\t' read -r name dest scope reload ships; do
+        (( all )) || in_scope "$scope" || continue
         [[ -r $TPL/$name ]] || die "template $name is missing"
         render "$TPL/$name" "$tmp/map" > "$tmp/new/$name" || die "could not render $name"
         check_file "$name" "$tmp/new/$name"
@@ -297,8 +322,8 @@ cmd_unset() {
 
 cmd_diff() {
     prepare
-    local name dest scope reload changed=0
-    while IFS=$'\t' read -r name dest scope reload; do
+    local name dest scope reload ships changed=0
+    while IFS=$'\t' read -r name dest scope reload ships; do
         in_scope "$scope" || continue
         if [[ ! -e $dest ]]; then
             say "new: ${dest/#$HOME/\~}"; changed=1; continue
@@ -316,8 +341,8 @@ cmd_apply() {
     [[ ${1:-} == --force ]] && force=1
     prepare
 
-    local name dest scope reload changed=() reloads=() refused=()
-    while IFS=$'\t' read -r name dest scope reload; do
+    local name dest scope reload ships changed=() reloads=() refused=()
+    while IFS=$'\t' read -r name dest scope reload ships; do
         in_scope "$scope" || continue
         if [[ -e $dest ]] && cmp -s "$tmp/new/$name" "$dest"; then continue; fi
         if [[ -e $dest ]] && ! ours "$dest" && ! cmp -s "$tmp/pristine/$name" "$dest" && (( ! force )); then
@@ -402,6 +427,21 @@ do_reloads() {
     if [[ $kinds == *" logind "* ]]; then
         say "the lid setting takes effect after the next start"
     fi
+    if [[ $kinds == *" sysctl "* ]]; then
+        if (( EUID == 0 )) && sysctl --system >/dev/null 2>&1; then
+            say "kernel settings applied"
+        else
+            say "kernel settings apply after the next start (or: sudo sysctl --system)"
+        fi
+    fi
+    if [[ $kinds == *" udev "* ]]; then
+        if (( EUID == 0 )) && udevadm control --reload >/dev/null 2>&1; then
+            udevadm trigger --subsystem-match=block >/dev/null 2>&1
+            say "disk schedulers applied"
+        else
+            say "disk schedulers apply after the next start"
+        fi
+    fi
 }
 
 # settings that are not a file but an action
@@ -471,27 +511,45 @@ cmd_edit() {
 
 # the invariant: defaults must render exactly what the packages ship
 cmd_verify_defaults() {
-    prepare
-    local name dest scope reload rel skelfile bad=0
+    # the invariant covers the machine files too, so render every scope
+    prepare 1
+    local name dest scope reload ships rel shipped bad=0
     head_ "defaults against the shipped files"
-    while IFS=$'\t' read -r name dest scope reload; do
-        [[ $scope == user ]] || continue
-        rel=${dest#"$HOME"/}
-        skelfile=$SKEL/$rel
-        if [[ ! -e $skelfile ]]; then
-            printf '  %s%-42s%s %snot shipped (generated only)%s\n' "$b" "$rel" "$r" "$m" "$r"
+    while IFS=$'\t' read -r name dest scope reload ships; do
+        if [[ $scope == user ]]; then
+            rel=${dest#"$HOME"/}
+            shipped=$SKEL/$rel
+        else
+            # a machine target names its shipped default in the fifth column
+            rel=$ships
+            [[ -n $ships ]] && shipped=$ROOT$ships || shipped=
+        fi
+        if [[ -z $shipped || ! -e $shipped ]]; then
+            printf '  %s%-42s%s %snot shipped (generated only)%s\n' \
+                "$b" "${rel:-$name}" "$r" "$m" "$r"
             continue
         fi
-        if cmp -s "$tmp/pristine/$name" "$skelfile"; then
+        if cmp -s "$tmp/pristine/$name" "$shipped"; then
             printf '  %s%-42s%s %sidentical%s\n' "$b" "$rel" "$r" "$f" "$r"
         else
             printf '  %s%-42s%s %sdiffers%s\n' "$b" "$rel" "$r" "$e" "$r"
-            diff -u "$skelfile" "$tmp/pristine/$name" | tail -n +3 | sed 's/^/      /'
+            diff -u "$shipped" "$tmp/pristine/$name" | tail -n +3 | sed 's/^/      /'
             bad=1
         fi
     done < <(targets_tsv)
     echo
     return $bad
+}
+
+# Print a template rendered with nothing but the schema defaults. This is how
+# the files the packages ship are produced, so they cannot drift from the
+# schema by hand; verify-defaults then proves it.
+cmd_render() {
+    local name=$1
+    [[ -r $TPL/$name ]] || die "template $name is missing"
+    tmp=${tmp:-$(mktemp -d)}
+    build_map 1 > "$tmp/map.pristine"
+    render "$TPL/$name" "$tmp/map.pristine"
 }
 
 # ── main ──────────────────────────────────────
@@ -516,6 +574,8 @@ case ${1:-list} in
     export)          cmd_export ;;
     schema)          cmd_schema ;;
     edit)            cmd_edit ;;
+    render)          shift || true; [[ -n ${1:-} ]] || die "render needs a template name"
+                     cmd_render "$1" ;;
     verify-defaults) cmd_verify_defaults ;;
     -h|--help|help)  sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)               die "unknown command: $1   (sevconf --help)" ;;

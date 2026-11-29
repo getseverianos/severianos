@@ -102,6 +102,11 @@ under "your own bindings".
   English, whatever language you install in. `sevdirs` shows them; if an
   older install still has translated names, `sevdirs fix` writes the English
   ones and `sevdirs fix --move` moves what is in the old ones.
+- **Tuning:** `sev tune` shows the kernel settings next to what the kernel
+  actually has, and which scheduler each disk uses. Change one with
+  `sudo sevconf set --system tune.swappiness 100`; `sevconf list tune` lists
+  them all with their defaults. Every value has a reason, written next to it
+  in `/usr/share/severian/schema`.
 - **Keyboard layout:** Super+F2 (remembered). For the console and the login
   screen: `sudo localectl set-keymap de-latin1`.
 - **Wallpaper:** `output * bg /path/to/image.png fill` in a `config.d` file.

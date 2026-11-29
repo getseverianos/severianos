@@ -75,6 +75,11 @@ It refuses to let three mistakes out of the door:
 - **a file in two severian packages.** pacman refuses that too.
 - **a script that does not parse** (`bash -n` on every `*.install` and
   everything in `files/usr/bin/`).
+- **a shipped default that no longer matches the schema.** `sevconf` renders
+  every template with nothing but the defaults and compares the result with
+  the file the package ships. Add a key and forget to regenerate the shipped
+  copy, and the build stops here instead of a user finding out. Regenerate
+  with `sevconf render TEMPLATE > path/to/shipped/file`.
 
 The ownership check needs the pacman file database and refreshes it with
 `sudo pacman -Fy` when it is older than two days. It tests itself against a
