@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# sevwin — pick a window and go there (Alt+Tab)
+#
+#   sevwin              every window, on every workspace
+#   sevwin here         only the windows on this workspace
+#   sevwin bring        fetch the picked window to this workspace
+#
+# Sway has no window list of its own and no overview. This reads the tree,
+# shows it in the SeverianOS menu and focuses what you pick. The window you
+# are in is marked with the ember.
+set -uo pipefail
+
+command -v swaymsg >/dev/null || { printf 'sevwin: needs sway\n' >&2; exit 1; }
+command -v jq      >/dev/null || { printf 'sevwin: needs jq\n' >&2; exit 1; }
+
+mode=${1:-switch}
+case $mode in
+    here|bring|switch) ;;
+    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) printf 'usage: sevwin [here|bring]\n' >&2; exit 1 ;;
+esac
+
+# id, workspace, app, title, focused — one line per window, leaves only
+list() {
+    swaymsg -t get_tree | jq -r '
+        [recurse(.nodes[]?, .floating_nodes[]?) | select(.type == "workspace")]
+        | .[]
+        | .name as $ws
+        | [recurse(.nodes[]?, .floating_nodes[]?)]
+        | map(select((.type == "con" or .type == "floating_con")
+                     and (.nodes | length) == 0
+                     and (.floating_nodes | length) == 0))
+        | .[]
+        | [ (.id | tostring),
+            $ws,
+            (.app_id // .window_properties.class // "?"),
+            (.name // ""),
+            (if .focused then "1" else "0" end) ] | @tsv
+    '
+}
+
+current=$(swaymsg -t get_workspaces | jq -r '.[] | select(.focused) | .name')
+
+rows=$(list | awk -F'\t' -v here="$mode" -v cur="$current" '
+    $2 == "__i3_scratch" { $2 = "away" }
+    here == "here" && $2 != cur { next }
+    {
+        mark = ($5 == "1") ? "●" : " "
+        title = $4
+        if (length(title) > 56) title = substr(title, 1, 55) "…"
+        printf "%s %-4s %-14s %s\t%s\n", mark, $2, $3, title, $1
+    }')
+
+[[ -n $rows ]] || { printf 'sevwin: no windows\n' >&2; exit 0; }
+
+prompt=windows
+[[ $mode == here ]]  && prompt="windows here"
+[[ $mode == bring ]] && prompt="bring here"
+
+pick=$(cut -f1 <<<"$rows" | sevmenu "$prompt" --wide) || exit 0
+[[ -n $pick ]] || exit 0
+
+# the id rides along in the second column, so the menu never has to show it
+id=$(awk -F'\t' -v p="$pick" '$1 == p { print $2; exit }' <<<"$rows")
+[[ -n $id ]] || exit 0
+
+if [[ $mode == bring ]]; then
+    swaymsg "[con_id=$id] move workspace current" >/dev/null
+fi
+swaymsg "[con_id=$id] focus" >/dev/null

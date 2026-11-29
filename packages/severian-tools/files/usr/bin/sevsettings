@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # sevsettings — one menu for the everyday settings of SeverianOS.
-# Uses fuzzel for choices and foot for tools that need a terminal.
+# Uses sevmenu for choices and foot for tools that need a terminal.
 # Everything that must survive a restart goes through sevconf, which writes
 #   ~/.config/severian/user.toml
 # and generates the config files from it.
@@ -10,7 +10,7 @@ SWAYD=${XDG_CONFIG_HOME:-$HOME/.config}/sway/config.d
 SWAYF=$SWAYD/90-sevsettings.conf
 
 pick() {  # $1 prompt, choices on stdin
-    fuzzel --dmenu --prompt "● $1  " --lines 12 --width 40
+    sevmenu "$1"
 }
 say() { notify-send -a SeverianOS "Settings" "$1" 2>/dev/null || echo "$1"; }
 term() { exec foot --app-id sev-float -W 80x24 "$@"; }

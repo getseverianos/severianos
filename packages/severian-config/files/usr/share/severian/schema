@@ -40,6 +40,16 @@ look.gtk_theme     | string | Adwaita-dark | user | GTK theme
 look.icon_theme    | string | Adwaita | user | icon theme
 look.cursor_theme  | string | Adwaita | user | cursor theme
 look.cursor_size   | int    | 24 | user | cursor size
+# The menus (launcher, window switcher, every sev tool) are one surface and
+# get their own geometry: large, round and slightly see-through. Without a
+# compositor that blurs, heavy transparency looks worse than none, so the
+# alpha stays high on purpose.
+look.menu_radius   | int    | 14 | user | corner radius of the menus
+look.menu_alpha    | string | ee | user | menu background opacity, hex 00-ff
+look.menu_width    | int    | 46 | user | menu width in characters
+look.menu_lines    | int    | 12 | user | rows a menu shows before scrolling
+look.menu_pad      | int    | 26 | user | padding left and right inside a menu
+look.menu_pad_v    | int    | 20 | user | padding above and below inside a menu
 
 # ── Input ─────────────────────────────────────
 # The keyboard layout stays with sevkeyboard, which writes its own file in
@@ -53,6 +63,8 @@ input.repeat_rate             | int  | 25  | user | repeats per second
 # ── Bar ───────────────────────────────────────
 bar.position       | enum:top,bottom | top | user | where the bar sits
 bar.height         | int  | 24 | user | height of the bar
+bar.pad            | int  | 10 | user | space left and right of each reading
+bar.group_gap      | int  | 18 | user | space between groups of readings
 bar.clock_format   | string | {:%a %d %b  %H:%M} | user | clock, strftime in braces
 bar.modules_left   | list | ["custom/sev", "sway/workspaces", "sway/mode"] | user | left side
 bar.modules_center | list | ["clock"] | user | middle

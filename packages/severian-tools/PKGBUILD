@@ -1,8 +1,8 @@
 # Maintainer: SeverianOS <https://github.com/getseverianos>
 pkgname=severian-tools
 pkgver=0.1.0
-pkgrel=19
-pkgdesc='SeverianOS tools: sevfetch, sevhelp, sevupdate, sevconfig, sevkeyboard, sevpower, sevtemp, sevbattery, sevshot, sev, sevsettings, sevdisplay, sevpkg, sevosd, sevclip, sevnight, sevrec, sevsnap, sevbench, sevdrop, sevdirs, sevedit'
+pkgrel=20
+pkgdesc='SeverianOS tools: sevfetch, sevhelp, sevupdate, sevconfig, sevkeyboard, sevpower, sevtemp, sevbattery, sevshot, sev, sevsettings, sevdisplay, sevpkg, sevosd, sevclip, sevnight, sevrec, sevsnap, sevbench, sevdrop, sevdirs, sevedit, sevmenu, sevwin'
 arch=('any')
 url='https://github.com/getseverianos'
 license=('GPL-3.0-or-later')

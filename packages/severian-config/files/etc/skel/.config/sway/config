@@ -153,6 +153,18 @@ bindsym $mod+Shift+space floating toggle
 ## layout | tiled ↔ floating
 bindsym $mod+Tab focus mode_toggle
 
+# Alt+Tab opens a list of every window with the one you are in marked, and
+# goes to the one you pick. Sway has no window list of its own. Like Ctrl+Q
+# and Ctrl+B, Sway takes this key before the focused program sees it; put
+#   unbindsym Mod1+Tab
+# into ~/.config/sway/config.d/my-keys.conf to give it back.
+## windows | all windows | alt + tab
+bindsym Mod1+Tab exec sevwin
+## windows | windows on this workspace
+bindsym Mod1+Shift+Tab exec sevwin here
+## windows | fetch a window to here
+bindsym $mod+Mod1+w exec sevwin bring
+
 ## layout | split horizontal / vertical | super + b / v
 bindsym $mod+b splith
 bindsym $mod+v splitv

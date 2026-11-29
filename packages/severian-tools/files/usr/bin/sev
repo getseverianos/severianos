@@ -261,7 +261,7 @@ rollback() {
 menu() {
     local pick
     pick=$(printf '%s\n' settings update doctor clean info keys power |
-        fuzzel --dmenu --prompt '● ' --lines 7 --width 16) || exit 0
+        sevmenu "sev") || exit 0
     case $pick in
         settings) exec sevsettings ;;
         update)   exec foot --app-id sevupdate sevupdate --wait ;;
@@ -286,6 +286,7 @@ usage: sev [command]
   fix        repair common problems (stale pacman lock)
   mem        where the memory goes
   tune       kernel settings: what is set and what the kernel has
+  win        pick a window and go there (also: Alt+Tab)
   dirs       check the home folders (sevdirs)
   bench      measure ram, disk and boot time (sevbench)
   rollback   undo the last update (btrfs installs)
@@ -307,6 +308,7 @@ case ${1:-} in
     fix)       fix ;;
     mem)       mem ;;
     tune)      tune ;;
+    win)       shift; run_or_say sevwin "$@" ;;
     dirs)      shift; run_or_say sevdirs "$@" ;;
     bench)     shift; run_or_say sevbench "$@" ;;
     rollback)  shift; rollback "$@" ;;

@@ -11,7 +11,9 @@
 if [[ ${1:-} == --count ]]; then
     n=$(checkupdates 2>/dev/null | wc -l)
     if (( n > 0 )); then
-        printf '{"text":"upd %s","tooltip":"%s updates available – click to install","class":"pending"}\n' "$n" "$n"
+        # just the number: the "upd" label lives in the Waybar template with
+        # every other label, so they can all be muted in one place
+        printf '{"text":"%s","tooltip":"%s updates available – click to install","class":"pending"}\n' "$n" "$n"
     else
         printf '{"text":""}\n'
     fi

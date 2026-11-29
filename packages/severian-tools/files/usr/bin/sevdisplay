@@ -9,7 +9,7 @@ SWAYD=${XDG_CONFIG_HOME:-$HOME/.config}/sway/config.d
 SWAYF=$SWAYD/90-sevsettings.conf
 PROF=${XDG_CONFIG_HOME:-$HOME/.config}/sev/displays
 
-pick() { fuzzel --dmenu --prompt "● $1  " --lines 12 --width 44; }
+pick() { sevmenu "$1"; }
 say() { notify-send -a SeverianOS "Displays" "$1" 2>/dev/null || echo "$1"; }
 outputs() { swaymsg -t get_outputs -r; }
 

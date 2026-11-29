@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# sevmenu — the one menu every SeverianOS tool opens
+#
+#   printf 'a\nb\n' | sevmenu "network"          choose a line, print it
+#   printf 'a\nb\n' | sevmenu "packages" --wide  for lists with long lines
+#   sevmenu --ask "Delete 3 packages?"           yes or no, exit 0 for yes
+#
+# Why this exists: seven tools each called fuzzel with their own width and row
+# count — 16, 40, 44, 60, 80 — so seven menus looked like seven programs. The
+# look lives in ~/.config/fuzzel/fuzzel.ini, which sevconf generates. This
+# passes the prompt and nothing else, except a width where a list genuinely
+# needs one.
+#
+# It also counts the list itself, so a menu is exactly as tall as its content
+# and never taller than the configured maximum. No caller has to decide that.
+set -uo pipefail
+
+command -v fuzzel >/dev/null || { printf 'sevmenu: fuzzel is not installed\n' >&2; exit 127; }
+
+FZ=${XDG_CONFIG_HOME:-$HOME/.config}/fuzzel/fuzzel.ini
+max=12
+if [[ -r $FZ ]]; then
+    n=$(sed -n 's/^[[:space:]]*lines[[:space:]]*=[[:space:]]*\([0-9]\+\).*/\1/p' "$FZ" | head -1)
+    [[ -n ${n:-} ]] && max=$n
+fi
+
+ask=0 wide=0 prompt=
+while (( $# )); do
+    case $1 in
+        --ask)  ask=1; shift; prompt=${1:-}; shift || true ;;
+        --wide) wide=1; shift ;;
+        -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *)      prompt=$1; shift ;;
+    esac
+done
+
+# One prompt shape for every menu in the system
+args=(--dmenu --prompt "● ${prompt}  ")
+(( wide )) && args+=(--width 78)
+
+if (( ask )); then
+    # The answer that does something is never the one under the cursor
+    printf 'no\nyes\n' | fuzzel "${args[@]}" --lines 2 | grep -qx yes
+    exit $?
+fi
+
+items=$(cat)
+count=$(grep -c . <<<"$items")
+(( count < 1 )) && count=1
+(( count > max )) && count=$max
+printf '%s\n' "$items" | fuzzel "${args[@]}" --lines "$count"

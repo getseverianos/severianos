@@ -75,6 +75,44 @@ have it through `pacman -Syu`; this is the first medium that carries it.
 - Displays are arranged with `sevdisplay` and remembered per profile; closing
   the laptop lid turns the internal screen off
 
+### One surface, not seven
+
+The bar and the menus are what you look at all day, and they had grown apart
+from each other. The palette did not change; the way it is used did.
+
+- **The bar reads as readings, not as a sentence.** Every label — cpu, ram,
+  temp, wlan, bt, vol, bat — is muted and its value is not, so the eye lands
+  on the numbers. Before, nine readings sat in one colour at one spacing and
+  the whole right side was a wall of text
+- **Three groups, told apart by space alone**: what the machine is doing, what
+  it is connected to, and what is yours. No separators, because a separator is
+  a line you have to look at
+- **Colour means attention and nothing else.** cpu and ram warm up when they
+  cross 70 and 80 percent and turn to the ember at 90 and 92; everything else
+  stays quiet until it has a reason
+- **Everything clickable says so.** Nine readings open something and only the
+  workspaces used to react to the pointer
+- Every label now lives in one file. `sevupdate` used to carry its own "upd"
+  inside the script while the others sat in the config
+- **One menu for the whole system.** Seven tools each called fuzzel with their
+  own width and row count — 16, 40, 44, 60, 80 — so seven menus looked like
+  seven programs. They all go through `sevmenu` now, which passes nothing but
+  the prompt: the look lives in the generated `fuzzel.ini`, in one place
+- `sevmenu` counts the list itself, so a menu is exactly as tall as its
+  content and never taller than `look.menu_lines`. Four choices no longer open
+  a menu with eight empty rows
+- The menus are **larger, rounder and slightly see-through**: `look.menu_width`,
+  `look.menu_radius`, `look.menu_alpha`, `look.menu_pad` and friends are
+  settings. Nothing blurs behind them — that needs a different compositor —
+  so the transparency stays gentle on purpose, because without blur a
+  see-through panel over a busy background reads worse than a solid one
+- **Alt+Tab lists every window** and goes to the one you pick, with the window
+  you are in marked by the ember: `sevwin`, in the same menu as everything
+  else. Sway has no window list of its own. Alt+Shift+Tab stays on this
+  workspace, Super+Alt+W fetches a window here. Like Ctrl+Q and Ctrl+B, Sway
+  takes Alt+Tab before the program sees it, and `unbindsym Mod1+Tab` gives it
+  back
+
 ### The desktop is finished where it was not
 
 These were not missing features, they were holes. A double click that does

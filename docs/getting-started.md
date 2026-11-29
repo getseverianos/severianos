@@ -95,6 +95,13 @@ The form is `## section | what it does`; the sections are start, windows,
 layout, workspaces, screen and more. Without a marker the binding is listed
 under "your own bindings".
 
+- **Alt+Tab** lists every window — workspace, program and title, with the one
+  you are in marked by the ember — and goes to the one you pick.
+  **Alt+Shift+Tab** stays on this workspace, **Super+Alt+W** fetches a window
+  to where you are.
+- **Every menu is the same menu.** The launcher, the window switcher and each
+  sev tool open one surface. Its size, corners and transparency are settings:
+  `sevconf set look.menu_width 52`, `look.menu_radius`, `look.menu_alpha`.
 - **Media keys:** a keyboard with play/next/previous keys works as it should.
   Without them: **Super+Alt+Space** play/pause, **Super+Alt+Right** next,
   **Super+Alt+Left** previous. Volume and brightness are on the usual keys.

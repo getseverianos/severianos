@@ -5,7 +5,7 @@ lst=/usr/share/X11/xkb/rules/base.lst
 [[ -r $lst ]] || { echo "xkeyboard-config not found" >&2; exit 1; }
 
 choice=$(awk '/^! layout/{f=1; next} /^!/{f=0} f && NF {c=$1; $1=""; sub(/^ +/, ""); printf "%-6s %s\n", c, $0}' "$lst" \
-    | fuzzel --dmenu --prompt '● ' --width 44 --lines 12) || exit 0
+    | sevmenu "keyboard") || exit 0
 code=${choice%% *}
 [[ $code =~ ^[a-z_]+$ ]] || exit 0
 
