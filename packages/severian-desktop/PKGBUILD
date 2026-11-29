@@ -2,7 +2,7 @@
 # Meta package: installing this turns a base system into SeverianOS.
 pkgname=severian-desktop
 pkgver=0.1.0
-pkgrel=7
+pkgrel=8
 pkgdesc='SeverianOS desktop: Sway with everything needed for daily use'
 arch=('any')
 url='https://github.com/getseverianos'
@@ -22,7 +22,12 @@ depends=(
     'tumbler' 'ffmpegthumbnailer' 'poppler-glib'
     'thunar-archive-plugin' 'xarchiver' 'unzip' 'p7zip'
     # A PDF should not cost a browser. zathura is a few MB and wears Fuligin.
-    'zathura' 'zathura-pdf-mupdf'
+    # The poppler backend, not mupdf: mupdf's backend requires tesseract, whose
+    # "tessdata" has 128 providers, so pacman stops and asks which language of
+    # OCR data to install — and so would pacstrap, in the middle of our own
+    # installer. It also cost 76 MB for data we never read. poppler-glib is
+    # already here for the thumbnails, so this backend costs us nothing.
+    'zathura' 'zathura-pdf-poppler'
     # How a program says "open this file with whatever handles it"
     'xdg-utils'
     # Audio

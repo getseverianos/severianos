@@ -5,7 +5,6 @@ x-scheme-handler/https=sevbrowser.desktop
 text/html=sevbrowser.desktop
 application/xhtml+xml=sevbrowser.desktop
 application/pdf=org.pwmt.zathura.desktop
-application/epub+zip=org.pwmt.zathura.desktop
 inode/directory=thunar.desktop
 image/png=imv.desktop
 image/jpeg=imv.desktop

@@ -75,6 +75,13 @@ It refuses to let three mistakes out of the door:
 - **a file in two severian packages.** pacman refuses that too.
 - **a script that does not parse** (`bash -n` on every `*.install` and
   everything in `files/usr/bin/`).
+- **a dependency that makes pacman ask a question.** If anything in the set
+  needs a choice between providers, pacman stops and waits — and so does
+  `pacstrap` inside `sevinstall`, where it looks to the user like a freeze.
+  This caught `zathura-pdf-mupdf`, which required tesseract, whose `tessdata`
+  has 128 providers. The check resolves the set with stdin closed and fails if
+  pacman prints a provider list. It needs the network and is skipped without
+  it.
 - **a shipped default that no longer matches the schema.** `sevconf` renders
   every template with nothing but the defaults and compares the result with
   the file the package ships. Add a key and forget to regenerate the shipped

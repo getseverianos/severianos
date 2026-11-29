@@ -89,7 +89,10 @@ nothing teaches people the system is unfinished, and five of them were open.
 - **PDFs** open in zathura, which weighs a few megabytes, starts instantly,
   reads with the keyboard and wears Fuligin like everything else — instead of
   starting a whole browser to read one page. Ctrl+R inverts a page for reading
-  in the dark, in our palette rather than grey
+  in the dark, in our palette rather than grey. It uses the Poppler backend,
+  which is already here for the thumbnails; the MuPDF one would have required
+  tesseract and 76 MB of OCR data, and would have stopped the install to ask
+  which language of it you wanted
 - **Text files** open in your terminal editor through `sevedit`, because
   double-clicking a `.txt` used to do nothing. There is still no graphical
   editor, on purpose
@@ -144,7 +147,9 @@ nothing teaches people the system is unfinished, and five of them were open.
   first, so a clean result means the check ran
 - `./build.sh verify` also proves that the defaults render exactly the files
   the packages ship, so a schema change that forgets the shipped copy cannot
-  be published. `sevconf render TEMPLATE` produces those copies, and
+  be published, and that installing the whole set asks no questions — a
+  dependency with several providers makes pacman stop and ask, and `pacstrap`
+  would do the same in the middle of the installer. `sevconf render TEMPLATE` produces those copies, and
   `sevconf verify-defaults` runs against a checkout as well as an installed
   system
 - `sevbench --save` records whether a run was a baseline at all — long enough

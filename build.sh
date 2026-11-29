@@ -232,6 +232,27 @@ verify() {
             die "a shipped file no longer matches what the defaults render"
         fi
     fi
+
+    # 6. installing the set must not stop to ask a question. zathura-pdf-mupdf
+    #    pulled tesseract, whose "tessdata" has 128 providers; pacman then asks
+    #    which one — and so would pacstrap, in the middle of our own installer,
+    #    where it looks like a freeze. Name and ownership checks cannot see this.
+    local cfg=$work/pacman.conf dbp=$work/db resolved
+    mkdir -p "$dbp"
+    { cat /etc/pacman.conf
+      printf '\n[severian]\nSigLevel = Never\nServer = file://%s\n' "$REPO"
+    } > "$cfg"
+    if pacman --config "$cfg" --dbpath "$dbp" -Sy >/dev/null 2>&1; then
+        resolved=$(pacman --config "$cfg" --dbpath "$dbp" -Sp \
+                       severian-desktop severian-installer </dev/null 2>&1 || true)
+        if grep -qiE 'providers? available' <<<"$resolved"; then
+            grep -iE -B1 -A3 'providers? available' <<<"$resolved" | sed 's/^/  /' >&2
+            die "installing this set asks a question – pacstrap would stop there too"
+        fi
+        ok "installing the set asks nothing"
+    else
+        note "could not resolve the set here (no network, or pacman refused) – skipped"
+    fi
 }
 
 iso() {
