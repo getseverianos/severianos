@@ -237,22 +237,40 @@ verify() {
     #    pulled tesseract, whose "tessdata" has 128 providers; pacman then asks
     #    which one — and so would pacstrap, in the middle of our own installer,
     #    where it looks like a freeze. Name and ownership checks cannot see this.
+    #
+    #    No network and no root: we borrow this machine's already-synced
+    #    databases, drop our freshly built repo in beside them, and resolve
+    #    against an EMPTY local database — which is what pacstrap faces, so a
+    #    provider question hidden behind an already-installed package still
+    #    shows up here.
     local cfg=$work/pacman.conf dbp=$work/db resolved
-    mkdir -p "$dbp"
+    rm -rf "$dbp"; mkdir -p "$dbp/sync" "$dbp/local"
+    if ! compgen -G '/var/lib/pacman/sync/*.db' >/dev/null; then
+        note "no synced pacman databases on this machine – install test skipped"
+        return 0
+    fi
+    cp /var/lib/pacman/sync/*.db "$dbp/sync/" 2>/dev/null
+    cp "$REPO/severian.db.tar.zst" "$dbp/sync/severian.db" ||
+        die "no repo database in $REPO – ./build.sh repo"
     { cat /etc/pacman.conf
       printf '\n[severian]\nSigLevel = Never\nServer = file://%s\n' "$REPO"
     } > "$cfg"
-    if pacman --config "$cfg" --dbpath "$dbp" -Sy >/dev/null 2>&1; then
-        resolved=$(pacman --config "$cfg" --dbpath "$dbp" -Sp \
-                       severian-desktop severian-installer </dev/null 2>&1 || true)
-        if grep -qiE 'providers? available' <<<"$resolved"; then
-            grep -iE -B1 -A3 'providers? available' <<<"$resolved" | sed 's/^/  /' >&2
-            die "installing this set asks a question – pacstrap would stop there too"
-        fi
-        ok "installing the set asks nothing"
-    else
-        note "could not resolve the set here (no network, or pacman refused) – skipped"
+    # the whole set the installer can pacstrap, every optional path included
+    resolved=$(pacman --config "$cfg" --dbpath "$dbp" -Sp \
+                   base linux linux-firmware amd-ucode intel-ucode \
+                   sudo nano vim man-db btrfs-progs cryptsetup grub \
+                   severian-keyring severian-desktop severian-installer \
+                   </dev/null 2>&1 || true)   # pacman exits nonzero on a bad set:
+                                              # we want to read it, not die here
+    if grep -qiE 'providers? available' <<<"$resolved"; then
+        grep -iE -B1 -A3 'providers? available' <<<"$resolved" | sed 's/^/  /' >&2
+        die "installing this set asks a question – pacstrap would stop there too"
     fi
+    if grep -qiE '^error|cannot resolve|target not found' <<<"$resolved"; then
+        grep -iE '^error|cannot resolve|target not found' <<<"$resolved" | sed 's/^/  /' >&2
+        die "the install set does not resolve"
+    fi
+    ok "the install set resolves and asks nothing ($(grep -c . <<<"$resolved") packages)"
 }
 
 iso() {

@@ -149,7 +149,9 @@ nothing teaches people the system is unfinished, and five of them were open.
   the packages ship, so a schema change that forgets the shipped copy cannot
   be published, and that installing the whole set asks no questions — a
   dependency with several providers makes pacman stop and ask, and `pacstrap`
-  would do the same in the middle of the installer. `sevconf render TEMPLATE` produces those copies, and
+  would do the same in the middle of the installer. The check wants no network
+  and no root, and resolves the installer's whole package set against an empty
+  database, the way a fresh install sees it. `sevconf render TEMPLATE` produces those copies, and
   `sevconf verify-defaults` runs against a checkout as well as an installed
   system
 - `sevbench --save` records whether a run was a baseline at all — long enough

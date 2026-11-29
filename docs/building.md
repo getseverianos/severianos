@@ -80,8 +80,14 @@ It refuses to let three mistakes out of the door:
   `pacstrap` inside `sevinstall`, where it looks to the user like a freeze.
   This caught `zathura-pdf-mupdf`, which required tesseract, whose `tessdata`
   has 128 providers. The check resolves the set with stdin closed and fails if
-  pacman prints a provider list. It needs the network and is skipped without
-  it.
+  pacman prints a provider list.
+
+  It needs neither the network nor root: it borrows this machine's synced
+  databases, puts the freshly built repo beside them, and resolves against an
+  **empty** local database — which is what `pacstrap` faces. Resolving against
+  the installed system would hide a provider question behind a package that
+  happens to be installed already. The set it resolves is every package
+  `sevinstall` can pacstrap, optional paths included.
 - **a shipped default that no longer matches the schema.** `sevconf` renders
   every template with nothing but the defaults and compares the result with
   the file the package ships. Add a key and forget to regenerate the shipped
