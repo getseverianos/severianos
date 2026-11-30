@@ -1,0 +1,17 @@
+# Fuligin Deep — the same colours with the contrast turned up.
+# For a panel that washes out: a blacker ground, brighter type, a hotter ember.
+# This is the one to try on an old laptop screen before blaming the laptop.
+name = Fuligin Deep
+look.bg = 0b0b0d
+look.surface = 161519
+look.surface2 = 262529
+look.line = 232227
+look.text = e4ded2
+look.text_bright = f4efe6
+look.muted = 7d786f
+look.muted2 = 504e54
+look.muted3 = 989289
+look.accent = c75a3f
+look.accent_bright = e67a5c
+look.gold = d6b074
+look.green = 8aa76e

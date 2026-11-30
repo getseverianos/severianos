@@ -1,0 +1,28 @@
+# SeverianOS · git in Fuligin
+#
+# Colours only, by name, so they land in the terminal palette rather than in a
+# copy of it. Your own ~/.gitconfig overrides every line of this.
+[color]
+	ui = auto
+[color "diff"]
+	meta = yellow
+	frag = cyan bold
+	func = cyan
+	old = red
+	new = green
+	commit = yellow
+	whitespace = red reverse
+[color "status"]
+	added = green
+	changed = yellow
+	untracked = brightblack
+	branch = yellow bold
+[color "branch"]
+	current = yellow bold
+	local = white
+	remote = cyan
+[color "decorate"]
+	branch = yellow bold
+	remoteBranch = cyan
+	tag = magenta
+	HEAD = red

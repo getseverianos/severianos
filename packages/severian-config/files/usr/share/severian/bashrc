@@ -1,6 +1,9 @@
 # SeverianOS · shell defaults
 # Sourced from ~/.bashrc. To opt out, remove the line that sources this file.
 
+# ls, grep, man and diff in the same colours as everything else
+[[ -r /usr/share/severian/colors.sh ]] && . /usr/share/severian/colors.sh
+
 alias ls='ls --color=auto --group-directories-first'
 alias ll='ls -lh'
 alias la='ls -lAh'

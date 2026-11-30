@@ -287,6 +287,7 @@ usage: sev [command]
   mem        where the memory goes
   tune       kernel settings: what is set and what the kernel has
   win        pick a window and go there (also: Alt+Tab)
+  theme      list and switch colour themes
   dirs       check the home folders (sevdirs)
   bench      measure ram, disk and boot time (sevbench)
   rollback   undo the last update (btrfs installs)
@@ -309,6 +310,7 @@ case ${1:-} in
     mem)       mem ;;
     tune)      tune ;;
     win)       shift; run_or_say sevwin "$@" ;;
+    theme)     shift; run_or_say sevtheme "$@" ;;
     dirs)      shift; run_or_say sevdirs "$@" ;;
     bench)     shift; run_or_say sevbench "$@" ;;
     rollback)  shift; rollback "$@" ;;

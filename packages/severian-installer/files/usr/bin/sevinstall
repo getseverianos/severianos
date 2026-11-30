@@ -432,7 +432,7 @@ cat > "$TARGET/etc/greetd/config.toml" << 'EOF'
 vt = 1
 
 [default_session]
-command = "tuigreet --time --remember --asterisks --greeting 'SeverianOS' --cmd severian-session"
+command = "sevgreet"
 user = "greeter"
 EOF
 

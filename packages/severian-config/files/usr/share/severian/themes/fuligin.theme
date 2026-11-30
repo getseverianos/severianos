@@ -1,0 +1,17 @@
+# Fuligin — the colour of soot, and the default.
+# "the darkest colour there is" — Severian's cloak in The Book of the New Sun.
+# A near-black ground, one ember, a little brass. Nothing else asks for the eye.
+name = Fuligin
+look.bg = 121214
+look.surface = 1c1b1f
+look.surface2 = 2a292e
+look.line = 1f1e22
+look.text = d8d2c6
+look.text_bright = e6e1d8
+look.muted = 6f6a62
+look.muted2 = 46444a
+look.muted3 = 8a857c
+look.accent = b5523b
+look.accent_bright = d06a50
+look.gold = c9a66b
+look.green = 7f9a65

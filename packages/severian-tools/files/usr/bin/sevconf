@@ -54,6 +54,7 @@ die()  { printf '  %serror%s %s\n' "$e" "$r" "$*" >&2; exit 1; }
 [[ -r $TARGETS ]] || die "$TARGETS is missing"
 
 system=0
+noapply=0
 tmp=
 cleanup() { [[ -n $tmp && -d $tmp ]] && rm -rf "$tmp"; }
 trap cleanup EXIT
@@ -296,7 +297,9 @@ cmd_set() {
         printf '%s = %s\n' "$k" "$quoted" >> "$file"
     fi
     say "$k = $v"
-    cmd_apply
+    # sevtheme sets twenty keys in a row and applies once at the end: without
+    # this each one would render every file again.
+    (( noapply )) || cmd_apply
 }
 
 cmd_unset() {
@@ -317,7 +320,7 @@ cmd_unset() {
             print
         }' "$file" > "$file.new" && mv "$file.new" "$file"
     say "$k is back to its default"
-    cmd_apply
+    (( noapply )) || cmd_apply
 }
 
 cmd_diff() {
@@ -557,6 +560,7 @@ args=()
 while (( $# )); do
     case $1 in
         --system) system=1 ;;
+        --no-apply) noapply=1 ;;
         *) args+=("$1") ;;
     esac
     shift

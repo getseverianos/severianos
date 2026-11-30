@@ -11,6 +11,7 @@ swaylock.config      | ~/.config/swaylock/config                | user   | none
 swaynag.config       | ~/.config/swaynag/config                 | user   | none
 waybar.config.jsonc  | ~/.config/waybar/config.jsonc            | user   | waybar
 waybar.style.css     | ~/.config/waybar/style.css               | user   | waybar
+fontconfig.xml       | ~/.config/fontconfig/fonts.conf          | user   | none
 zathurarc            | ~/.config/zathura/zathurarc              | user   | none
 gtk3.ini             | ~/.config/gtk-3.0/settings.ini           | user   | none
 gtk4.ini             | ~/.config/gtk-4.0/settings.ini           | user   | none

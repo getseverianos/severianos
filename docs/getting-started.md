@@ -95,6 +95,12 @@ The form is `## section | what it does`; the sections are start, windows,
 layout, workspaces, screen and more. Without a marker the binding is listed
 under "your own bindings".
 
+- **Colours:** `sev theme` lists the themes and `sev theme apply ash` switches
+  one. Every generated file changes at once, and `sevconf undo` steps back.
+  `sevtheme save mine` keeps your own colours.
+- **Type looks wrong?** `sevsettings` → Appearance → Text rendering. Sharper,
+  softer, or subpixel rendering off — the last one is the answer on a screen
+  that is turned on its side or that is not an ordinary LCD.
 - **Alt+Tab** lists every window — workspace, program and title, with the one
   you are in marked by the ember — and goes to the one you pick.
   **Alt+Shift+Tab** stays on this workspace, **Super+Alt+W** fetches a window

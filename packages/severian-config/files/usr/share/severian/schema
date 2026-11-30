@@ -50,6 +50,14 @@ look.menu_width    | int    | 46 | user | menu width in characters
 look.menu_lines    | int    | 12 | user | rows a menu shows before scrolling
 look.menu_pad      | int    | 26 | user | padding left and right inside a menu
 look.menu_pad_v    | int    | 20 | user | padding above and below inside a menu
+# How text is drawn. These are the settings people usually hunt for in a wiki
+# after an install: hinting and subpixel order decide whether type looks sharp
+# or soft, and the right subpixel order depends on the panel.
+look.font_sans     | string | Noto Sans    | user | the proportional font
+look.font_serif    | string | DejaVu Serif | user | the serif font
+look.font_antialias| bool   | true | user | smooth the edges of glyphs
+look.font_hinting  | enum:none,slight,medium,full | slight | user | how far glyphs are snapped to the pixel grid
+look.font_rgba     | enum:rgb,bgr,vrgb,vbgr,none  | rgb    | user | subpixel order of the panel; none turns subpixel rendering off
 
 # ── Input ─────────────────────────────────────
 # The keyboard layout stays with sevkeyboard, which writes its own file in

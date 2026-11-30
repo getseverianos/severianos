@@ -63,8 +63,23 @@ touchpad() {
 
 appearance() {
     local sec v
-    sec=$(printf '%s\n' "Accent colour" "Font size" "Gaps" "Bar position" | pick Appearance) || return
+    sec=$(printf '%s\n' "Theme" "Accent colour" "Font size" "Text rendering" "Gaps" "Bar position" | pick Appearance) || return
     case $sec in
+        Theme)
+            # sevtheme knows which themes exist and which one is in force; this
+            # only has to ask, so a new theme file shows up here by itself.
+            v=$(sevtheme names 2>/dev/null | pick Theme) || return
+            [[ -n $v ]] || return
+            sevtheme apply "$v" >/dev/null && say "theme: $v (sevconf undo steps back)" ;;
+        "Text rendering")
+            v=$(printf '%s\n' "sharp (slight hinting)" "sharper (full hinting)" "soft (no hinting)" "no subpixel rendering" | pick "Text") || return
+            case $v in
+                "sharp (slight hinting)")  sevconf set look.font_hinting slight >/dev/null ;;
+                "sharper (full hinting)")  sevconf set look.font_hinting full >/dev/null ;;
+                "soft (no hinting)")       sevconf set look.font_hinting none >/dev/null ;;
+                "no subpixel rendering")   sevconf set look.font_rgba none >/dev/null ;;
+            esac
+            say "text rendering changed — programs you start now will use it" ;;
         "Accent colour")
             v=$(printf '%s\n' "ember b5523b" "green 7f9a65" "gold c9a66b" "blue 6b8299" "violet 9a7aa0" | pick Accent) || return
             sevconf set look.accent "${v##* }" >/dev/null && say "accent: ${v%% *}" ;;

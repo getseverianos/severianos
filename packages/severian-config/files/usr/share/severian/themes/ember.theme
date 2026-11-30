@@ -1,0 +1,17 @@
+# Ember — Fuligin with the fire closer.
+# The greys lean warm, brass carries more of the work, and the accent moves
+# from brick towards coal that is still lit. Reads well in a dark room.
+name = Ember
+look.bg = 14110f
+look.surface = 1e1a17
+look.surface2 = 2d2621
+look.line = 221d1a
+look.text = dcd2c2
+look.text_bright = eee5d6
+look.muted = 7a6f62
+look.muted2 = 4c453d
+look.muted3 = 958a7b
+look.accent = c05a32
+look.accent_bright = e07c4a
+look.gold = d4ad63
+look.green = 8a9c5f

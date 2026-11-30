@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# sevgreet — the login screen, in Fuligin
+#
+#   sevgreet                 what greetd runs
+#   sevgreet --write-config  point an existing /etc/greetd/config.toml here
+#
+# tuigreet takes colours by name, and the names land in the console palette,
+# which vt.default_* has already made ours. So this needs no hex values and
+# follows the console colours by itself.
+#
+# Brass is structure here as it is everywhere else: the frame and the title.
+# The ember is for the thing waiting for you — the password prompt.
+#
+# If the theme is ever refused by a newer tuigreet, this falls back to a plain
+# greeter rather than failing. A login screen that does not come up is worse
+# than a login screen without colours.
+set -uo pipefail
+
+THEME='container=black;border=yellow;title=yellow;greet=white;text=white;time=white;prompt=red;input=white;action=blue;button=red'
+
+if [[ ${1:-} == --write-config ]]; then
+    (( EUID == 0 )) || { printf 'sevgreet: needs root\n' >&2; exit 1; }
+    f=/etc/greetd/config.toml
+    [[ -f $f ]] || { printf 'sevgreet: %s does not exist\n' "$f" >&2; exit 1; }
+    if grep -q 'command *= *"sevgreet"' "$f"; then
+        printf 'sevgreet: %s already uses sevgreet\n' "$f"; exit 0
+    fi
+    cp -f "$f" "$f.bak-$(date +%Y%m%d-%H%M%S)"
+    sed -i 's|^\([[:space:]]*command[[:space:]]*=[[:space:]]*\)"tuigreet.*"|\1"sevgreet"|' "$f"
+    if grep -q 'command *= *"sevgreet"' "$f"; then
+        printf 'sevgreet: %s now runs sevgreet (the old file is kept beside it)\n' "$f"
+    else
+        printf 'sevgreet: could not find a tuigreet line in %s — left untouched\n' "$f" >&2
+        exit 1
+    fi
+    exit 0
+fi
+
+export TUIGREET_WINDOW_PADDING=2
+export TUIGREET_CONTAINER_PADDING=2
+export TUIGREET_PROMPT_PADDING=1
+export TUIGREET_ALIGN_GREETING=center
+
+args=(--time --remember --remember-session --asterisks
+      --greeting 'SeverianOS' --cmd severian-session)
+
+tuigreet --theme "$THEME" "${args[@]}" && exit 0
+
+# The themed greeter would not start. Say so where it can be read later, and
+# bring up a plain one so that somebody can still log in.
+printf 'sevgreet: tuigreet refused the theme, falling back to a plain greeter\n' >&2
+exec tuigreet "${args[@]}"

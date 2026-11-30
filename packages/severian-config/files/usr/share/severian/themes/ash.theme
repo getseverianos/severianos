@@ -1,0 +1,17 @@
+# Ash — Fuligin after the fire went out.
+# Nearly no colour: the accent is slate, brass is pale, and the system says
+# almost nothing. For working on something that needs the attention instead.
+name = Ash
+look.bg = 121315
+look.surface = 1b1d20
+look.surface2 = 282b2f
+look.line = 1e2023
+look.text = d2d2cf
+look.text_bright = e4e4e0
+look.muted = 6b6d6e
+look.muted2 = 45474a
+look.muted3 = 86888a
+look.accent = 7d8b93
+look.accent_bright = 9aa8b0
+look.gold = a9a28c
+look.green = 7d9177

@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# sevtheme — the palette as one thing you can swap
+#
+#   sevtheme                 what is in force, and what else there is
+#   sevtheme show NAME       the colours a theme would set
+#   sevtheme apply NAME      set them
+#   sevtheme save NAME       keep your current colours as a theme of your own
+#   sevtheme reset           back to the colours the packages ship
+#   sevtheme names           one name per line, for scripts and menus
+#
+# A theme is nothing but a list of look.* values, so it goes through sevconf
+# like anything else: every file is regenerated, a file you edited by hand is
+# still refused, and `sevconf undo` steps back out of a theme you dislike.
+set -uo pipefail
+
+SHARE=${SEVTHEME_SHARE:-/usr/share/severian/themes}
+MINE=${XDG_DATA_HOME:-$HOME/.local/share}/severian/themes
+SEVCONF=${SEVCONF_BIN:-sevconf}
+
+E=$'\e[38;2;181;82;59m'; G=$'\e[38;2;127;154;101m'; M=$'\e[38;2;111;106;98m'
+B=$'\e[38;2;230;225;216m'; R=$'\e[0m'
+die()  { printf '  %s✗ %s%s\n' "$E" "$*" "$R" >&2; exit 1; }
+good() { printf '  %s✓%s %s\n' "$G" "$R" "$*"; }
+
+find_theme() {   # name -> path
+    local n=$1
+    for d in "$MINE" "$SHARE"; do
+        [[ -r $d/$n.theme ]] && { printf '%s\n' "$d/$n.theme"; return 0; }
+    done
+    return 1
+}
+
+names() { for d in "$SHARE" "$MINE"; do
+              [[ -d $d ]] || continue
+              for f in "$d"/*.theme; do [[ -e $f ]] || continue
+                  local b=${f##*/}; printf '%s\n' "${b%.theme}"
+              done
+          done | sort -u; }
+
+title() { sed -n 's/^name[[:space:]]*=[[:space:]]*//p' "$1" | head -1; }
+
+keys() {  # path -> "key value" lines, comments and the name dropped
+    sed -n 's/^\(look\.[a-z0-9_]*\)[[:space:]]*=[[:space:]]*\([^[:space:]#]*\).*/\1 \2/p' "$1"
+}
+
+# A square of each colour, so a list of themes is a list of themes and not
+# a list of words.
+swatch() {
+    local f=$1 k v out=
+    while read -r k v; do
+        case $k in
+            look.bg|look.surface2|look.text|look.muted|look.accent|look.gold|look.green)
+                out+=$'\e[38;2;'$((16#${v:0:2}))';'$((16#${v:2:2}))';'$((16#${v:4:2}))'m██' ;;
+        esac
+    done < <(keys "$f")
+    printf '%s%s' "$out" "$R"
+}
+
+current() {   # the theme whose every colour matches what is set now, if any
+    local f n got want ok
+    for n in $(names); do
+        f=$(find_theme "$n") || continue
+        ok=1
+        while read -r k want; do
+            got=$("$SEVCONF" get "$k" 2>/dev/null) || { ok=0; break; }
+            [[ $got == "$want" ]] || { ok=0; break; }
+        done < <(keys "$f")
+        (( ok )) && { printf '%s\n' "$n"; return 0; }
+    done
+    return 1
+}
+
+cmd_list() {
+    local now; now=$(current || true)
+    printf '\n  %sthemes%s\n\n' "$M" "$R"
+    local n f mark
+    for n in $(names); do
+        f=$(find_theme "$n")
+        mark='  '; [[ $n == "$now" ]] && mark="${E}●${R} "
+        printf '  %s%s%-16s%s %s  %s%s%s\n' "$mark" "$B" "$n" "$R" "$(swatch "$f")" \
+            "$M" "$(title "$f")" "$R"
+    done
+    echo
+    if [[ -z $now ]]; then
+        printf '  %syour colours match no theme — sevtheme save NAME keeps them%s\n\n' "$M" "$R"
+    fi
+    printf '  %ssevtheme apply NAME · sevtheme show NAME · sevconf undo steps back%s\n\n' "$M" "$R"
+}
+
+cmd_show() {
+    local f; f=$(find_theme "$1") || die "no theme called $1"
+    printf '\n  %s%s%s  %s%s%s\n\n' "$B" "$1" "$R" "$M" "$(title "$f")" "$R"
+    local k v
+    while read -r k v; do
+        printf '    \e[38;2;%d;%d;%dm██%s %-20s %s\n' \
+            "$((16#${v:0:2}))" "$((16#${v:2:2}))" "$((16#${v:4:2}))" "$R" "$k" "$v"
+    done < <(keys "$f")
+    echo
+}
+
+cmd_apply() {
+    local f; f=$(find_theme "$1") || die "no theme called $1"
+    local k v n=0
+    while read -r k v; do
+        "$SEVCONF" set --no-apply "$k" "$v" >/dev/null || die "$k = $v was refused"
+        n=$((n + 1))
+    done < <(keys "$f")
+    (( n )) || die "$1 sets no colours"
+    "$SEVCONF" apply || die "the files could not be written"
+    good "$1 — $n colours"
+    printf '  %ssevconf undo steps back out of it%s\n' "$M" "$R"
+}
+
+cmd_save() {
+    local n=$1
+    [[ $n =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "a theme name is lower case letters, digits and dashes"
+    find_theme "$n" >/dev/null && [[ -r $SHARE/$n.theme ]] &&
+        die "$n is one of the themes that ship with the system — pick another name"
+    mkdir -p "$MINE"
+    local f=$MINE/$n.theme k v
+    { printf '# %s — saved by sevtheme on %s\nname = %s\n' "$n" "$(date +%F)" "$n"
+      while read -r k _; do
+          v=$("$SEVCONF" get "$k" 2>/dev/null) || continue
+          printf '%s = %s\n' "$k" "$v"
+      done < <(keys "$SHARE/fuligin.theme")
+    } > "$f"
+    good "saved to ${f/#$HOME/\~}"
+}
+
+cmd_reset() {
+    local k
+    while read -r k _; do "$SEVCONF" unset --no-apply "$k" >/dev/null 2>&1; done \
+        < <(keys "$SHARE/fuligin.theme")
+    "$SEVCONF" apply || die "the files could not be written"
+    good "back to the colours the packages ship"
+}
+
+[[ -d $SHARE ]] || die "no themes installed ($SHARE)"
+case ${1:-list} in
+    list|'')   cmd_list ;;
+    show)      [[ -n ${2:-} ]] || die "sevtheme show NAME"; cmd_show "$2" ;;
+    apply|set) [[ -n ${2:-} ]] || die "sevtheme apply NAME"; cmd_apply "$2" ;;
+    save)      [[ -n ${2:-} ]] || die "sevtheme save NAME"; cmd_save "$2" ;;
+    reset)     cmd_reset ;;
+    current)   current || { echo "none"; exit 1; } ;;
+    names)     names ;;   # one per line, for menus and scripts
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *)         die "sevtheme [list|show NAME|apply NAME|save NAME|reset]" ;;
+esac

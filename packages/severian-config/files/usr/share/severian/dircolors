@@ -1,0 +1,82 @@
+# SeverianOS · ls colours
+#
+# These use the terminal's own sixteen colours instead of fixed hex values, so
+# ls follows whatever palette is in force — in foot, in the console, and after
+# a theme change — without this file knowing anything about Fuligin.
+#
+#   1 ember   2 green   3 brass   4 blue   5 violet   6 teal   7 text
+#   90 muted (bright black)
+#
+# Quiet by default: a listing is mostly plain text, and colour marks the few
+# things worth noticing — what you can enter, what points elsewhere, what runs.
+RESET 0
+NORMAL 0
+FILE 0
+DIR 01;33
+LINK 36
+MULTIHARDLINK 0
+ORPHAN 01;31
+MISSING 01;31
+FIFO 35
+SOCK 35
+DOOR 35
+BLK 01;34
+CHR 01;34
+EXEC 32
+SETUID 01;31
+SETGID 01;31
+CAPABILITY 01;31
+STICKY_OTHER_WRITABLE 01;33
+OTHER_WRITABLE 33
+STICKY 01;33
+
+# things that run or build
+.sh 32
+.bash 32
+.py 32
+.pl 32
+.AppImage 32
+
+# archives and images of media
+.tar 35
+.tgz 35
+.zip 35
+.gz 35
+.bz2 35
+.xz 35
+.zst 35
+.7z 35
+.rar 35
+.deb 35
+.rpm 35
+.pkg.tar.zst 35
+.iso 35
+.img 35
+
+# pictures, sound, video
+.png 34
+.jpg 34
+.jpeg 34
+.gif 34
+.webp 34
+.svg 34
+.mp4 34
+.mkv 34
+.webm 34
+.mp3 34
+.flac 34
+.opus 34
+.wav 34
+
+# anything you would rather not read
+.o 90
+.a 90
+.pyc 90
+.bak 90
+.old 90
+.tmp 90
+.swp 90
+.lock 90
+*~ 90
+.pacnew 01;33
+.pacsave 01;33

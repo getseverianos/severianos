@@ -75,6 +75,57 @@ have it through `pacman -Syu`; this is the first medium that carries it.
 - Displays are arranged with `sevdisplay` and remembered per profile; closing
   the laptop lid turns the internal screen off
 
+### The text you read all day
+
+The look had never reached the text itself. A listing, a man page and a diff
+came out in whatever colours the tools default to, which is nobody's palette.
+
+- **How type is drawn is a setting now, and there was nothing before.** No
+  fontconfig shipped at all, so hinting and subpixel order were whatever the
+  defaults happened to be. `look.font_hinting`, `look.font_rgba`,
+  `look.font_antialias`, `look.font_sans`, `look.font_serif` — and the
+  Appearance menu asks in words, because "slight hinting" means nothing to
+  most people and "sharp" does
+- **`ls` is Fuligin.** Directories in brass, links in teal, a broken link in
+  the ember, what runs in green, archives in violet, pictures in blue, and
+  what you would rather not read — object files, backups, swap files — in
+  muted grey. Plain text stays plain
+- **Man pages** in brass and teal instead of a terminal's idea of bold, and
+  wrapped at a width you can read without turning your head
+- **`grep` and `git`** use the same colours, so a match and a diff look like
+  they belong to the same system
+- All of it goes through the terminal's own sixteen colours rather than a copy
+  of the palette, so it follows a theme change by itself — and it is Fuligin
+  in the console too, where `vt.default_*` already set those sixteen
+
+### The palette is a thing you can swap
+
+- **`sevtheme`** lists what there is, shows what a theme would set as colour
+  next to colour, and applies it through `sevconf` — so every file is
+  regenerated, a file you edited by hand is still refused, and `sevconf undo`
+  steps back out of a theme you dislike
+- Four themes ship: **Fuligin** (the default), **Fuligin Deep** for a panel
+  that washes out, **Ember** with the fire closer, and **Ash** for when the
+  system should say almost nothing
+- `sevtheme save NAME` keeps your own colours as a theme, `sevtheme reset`
+  returns to the ones the packages ship. A theme of your own cannot take the
+  name of one that ships
+- `sevconf set --no-apply` exists for this: twenty keys in a row used to mean
+  twenty full renders
+
+### The login screen
+
+- **`sevgreet`** gives the greeter the same frame as everything else: brass
+  for the border and the title, the ember for the prompt that is waiting for
+  you, and room to breathe. tuigreet takes colours by name and the names land
+  in the console palette, which is already ours, so this carries no hex values
+- If a later tuigreet ever refuses the theme, it brings up a plain greeter and
+  says so in the journal. A login screen that does not come up is worse than
+  one without colours
+- New installs use it. On a system already installed,
+  `sudo sevgreet --write-config` points `/etc/greetd/config.toml` here and
+  keeps the old file beside it
+
 ### One surface, not seven
 
 The bar and the menus are what you look at all day, and they had grown apart
