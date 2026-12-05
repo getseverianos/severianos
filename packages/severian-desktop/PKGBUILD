@@ -2,7 +2,7 @@
 # Meta package: installing this turns a base system into SeverianOS.
 pkgname=severian-desktop
 pkgver=0.1.0
-pkgrel=9
+pkgrel=10
 pkgdesc='SeverianOS desktop: Sway with everything needed for daily use'
 arch=('any')
 url='https://github.com/getseverianos'
@@ -20,7 +20,10 @@ depends=(
     # Thunar without these is a list of identical icons and a dead right click:
     # tumbler draws the thumbnails, the archive plugin adds "extract here".
     'tumbler' 'ffmpegthumbnailer' 'poppler-glib'
-    'thunar-archive-plugin' 'xarchiver' 'unzip' 'p7zip'
+    # 7zip, not p7zip: Arch replaced p7zip with 7zip. The old name still
+    # resolves through 7zip's Provides, which is exactly why ./build.sh
+    # check caught it and the install test did not.
+    'thunar-archive-plugin' 'xarchiver' 'unzip' '7zip'
     # A PDF should not cost a browser. zathura is a few MB and wears Fuligin.
     # The poppler backend, not mupdf: mupdf's backend requires tesseract, whose
     # "tessdata" has 128 providers, so pacman stops and asks which language of

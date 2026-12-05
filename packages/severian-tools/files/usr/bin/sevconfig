@@ -2,7 +2,7 @@
 # sevconfig — compare your configs with the SeverianOS defaults, or restore them
 #   sevconfig status [--brief]   which configs differ from the defaults
 #   sevconfig diff APP           show the differences for one app
-#   sevconfig reset APP|all      restore the defaults (your version is backed up)
+#   sevconfig reset APP… |all    restore the defaults (your version is backed up)
 
 skel=/etc/skel/.config
 cfg=${XDG_CONFIG_HOME:-$HOME/.config}
@@ -66,8 +66,10 @@ diff)
     diff -ru --color=auto -x config.d "${ignore[@]}" "$skel/$a" "$cfg/$a"
     ;;
 reset)
-    target=${2:?usage: sevconfig reset APP|all}
-    list=("$target"); [[ $target == all ]] && list=("${apps[@]}")
+    shift
+    (( $# )) || { printf 'usage: sevconfig reset APP [APP…] | all\n' >&2; exit 1; }
+    list=("$@")
+    for a in "$@"; do [[ $a == all ]] && { list=("${apps[@]}"); break; }; done
     stamp=$(date +%Y%m%d-%H%M%S)
     for a in "${list[@]}"; do
         [[ -d $skel/$a ]] || { printf '  %sunknown app: %s%s\n' "$e" "$a" "$r"; continue; }

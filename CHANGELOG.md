@@ -104,6 +104,17 @@ copy of them.
 - Costs one new package, `python-gobject`. Python itself was already here:
   reflector, which fetches our mirrors, is a Python program
 
+### Two small repairs
+
+- **`sevconfig reset` takes more than one app.** `sevconfig reset sway mako`
+  silently dropped `mako` and reset only sway — it read a single argument
+  and ignored the rest. It now takes any number of them, and says how it
+  works when given none
+- **The archiver dependency was a dead name.** Arch replaced `p7zip` with
+  `7zip`; the old name still resolves through `7zip`'s `Provides`, so the
+  install test never noticed. `./build.sh check`, which looks for a real
+  package, did
+
 ### Screens are arranged in the window
 
 The first thing people looked for in the settings window was the monitors,
