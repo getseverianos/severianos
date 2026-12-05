@@ -78,13 +78,13 @@ have it through `pacman -Syu`; this is the first medium that carries it.
 ### A settings window
 
 `sevsettings` was a menu, and a hand-written one: it had fallen to eight of
-the eighty settings the system has, and every new key in the schema made that
+the settings the system has, and every new key in the schema made that
 gap wider. There is a window now, and **it is generated from the schema**, so
 it cannot fall behind — a new line there appears in the window by itself, the
 way `sevhelp` reads the keys out of the live Sway config instead of keeping a
 copy of them.
 
-- **All eighty settings**, in nine sections, with the description from the
+- **Every setting**, ninety of them, in eleven sections, with the description from the
   schema as the label and the key underneath it. The type decides the control:
   a switch for a yes-or-no, a dropdown for a choice, a number field, a colour
   swatch, a text field
@@ -103,6 +103,56 @@ copy of them.
   handful on the keyboard and the things that are really other programs
 - Costs one new package, `python-gobject`. Python itself was already here:
   reflector, which fetches our mirrors, is a Python program
+
+### Screens are arranged in the window
+
+The first thing people looked for in the settings window was the monitors,
+and the first thing they found was a button that opened a different program.
+
+- **Drag the screens where they belong.** The window draws the layout from
+  the running Sway session, and dropping a screen writes it. Edges snap to
+  the screen beside them, so two monitors line up without arithmetic
+- Resolution, scale, rotation and on/off, one row per screen
+- The window writes none of this itself: it calls `sevdisplay`, which has
+  the same `persist` it always used for the menu, so the two cannot drift
+  apart. `sevdisplay place NAME X Y`, `mode`, `scale`, `rotate`, `on`, `off`
+  and `list` work from a terminal and in scripts now as well
+- Drawn with ordinary widgets, not a canvas: `python-cairo` is only an
+  *optional* dependency of `python-gobject`, and anything drawn would have
+  been a blank rectangle on a system that does not have it
+- Saved layouts and the laptop-lid behaviour stay in `sevdisplay`'s menu,
+  reachable from the window
+
+### Ten settings that were missing
+
+Things the system could do but nothing could set:
+
+- **Focus follows the mouse pointer** (`input.follow_mouse`)
+- **The mouse, apart from the touchpad**: scroll direction, acceleration
+  profile and pointer speed. One setting could not serve both — a touchpad
+  and a mouse want opposite scroll directions
+- **Smart borders and smart gaps**: hide the frame, or the gaps, when a
+  window is alone on its workspace. `smart_borders on` had been a hardcoded
+  line in the Sway config since the beginning, where nothing could change it
+- **Notifications**: how long one stays, how wide it is, which corner it
+  appears in
+- **Set the clock from the network**, beside hostname and time zone
+
+### Everything else the window can reach
+
+The window no longer stops where the schema stops:
+
+- **Devices** — network, Bluetooth, sound, keyboard layout, packages,
+  updates, snapshots, clipboard history and the home folders, each a row
+  that opens the program that does it
+- **Checks** — doctor, the measurements, what your config files have that
+  the defaults do not, and resetting them. Reset asks first: it overwrites
+  config files, and it is the one button here you cannot take back
+- **Keys** — every shortcut, read from the Sway config that is really
+  loaded through a new `sevhelp --tsv`, so the list cannot drift from the
+  keys. Editing them in the window is still to come
+- **About** — version, kernel, uptime, packages, memory and disk
+- **The background image** has a file picker instead of a path to type
 - `./build.sh verify` checks Python syntax now as well. It only ever ran
   `bash -n`, so a broken Python tool would have shipped
 

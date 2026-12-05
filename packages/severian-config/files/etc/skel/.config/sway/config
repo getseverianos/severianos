@@ -22,7 +22,6 @@ set $menu fuzzel
 # from your settings. Change them with sevsettings or:
 #   sevconf set look.accent 7f9a65
 # Anything here that is not generated:
-smart_borders on
 titlebar_padding 8 4
 
 # The keyboard layout lives in /etc/sway/config.d (set by the installer)

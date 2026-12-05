@@ -31,6 +31,8 @@ look.menu_font_size| int    | 11 | user | size in the app launcher
 look.bar_font_size | int    | 12 | user | size in the bar, in pixels
 look.gaps          | int    | 6  | user | gap between windows
 look.gaps_outer    | int    | 0  | user | gap to the screen edge
+look.smart_borders | enum:off,on,no_gaps | on  | user | hide the border when a window is alone
+look.smart_gaps    | enum:off,on,inverse_outer | off | user | drop the gaps when a window is alone
 look.border        | int    | 2  | user | window border width
 look.radius        | int    | 6  | user | corner radius of popups
 look.pad           | int    | 10 | user | padding inside the terminal
@@ -65,6 +67,10 @@ look.font_rgba     | enum:rgb,bgr,vrgb,vbgr,none  | rgb    | user | subpixel ord
 input.touchpad.tap            | enum:enabled,disabled | enabled | user | tap to click
 input.touchpad.natural_scroll | enum:enabled,disabled | enabled | user | scroll like on a phone
 input.touchpad.dwt            | enum:enabled,disabled | enabled | user | ignore the touchpad while typing
+input.follow_mouse            | enum:no,yes,always | no | user | focus follows the mouse pointer
+input.mouse_natural_scroll    | enum:enabled,disabled | disabled | user | mouse wheel scrolls like a phone
+input.mouse_accel             | enum:adaptive,flat | adaptive | user | pointer acceleration (flat = none)
+input.mouse_speed             | enum:slower,slow,normal,fast,faster | normal | user | pointer speed
 input.repeat_delay            | int  | 600 | user | ms before a held key repeats
 input.repeat_rate             | int  | 25  | user | repeats per second
 
@@ -114,7 +120,13 @@ tune.iosched_hdd  | enum:bfq,mq-deadline,kyber,none | bfq         | system | I/O
 tune.iosched_ssd  | enum:bfq,mq-deadline,kyber,none | mq-deadline | system | I/O scheduler for SATA SSDs and SD cards
 tune.iosched_nvme | enum:none,mq-deadline,kyber     | none        | system | I/O scheduler for NVMe
 
+# ── Notifications ─────────────────────────────
+notify.timeout_sec | int  | 6   | user | seconds a notification stays
+notify.width       | int  | 340 | user | width of a notification
+notify.position    | enum:top-right,top-center,top-left,bottom-right,bottom-center,bottom-left | top-right | user | corner a notification appears in
+
 # ── Machine ───────────────────────────────────
+time.ntp           | bool   | true | system | set the clock from the network
 power.lid    | enum:suspend,lock,ignore,hibernate | suspend | system | closing the lid on battery
 power.lid_ac | enum:suspend,lock,ignore,hibernate | suspend | system | closing the lid on mains power
 system.hostname | string |  | system | name of the machine, empty = leave alone

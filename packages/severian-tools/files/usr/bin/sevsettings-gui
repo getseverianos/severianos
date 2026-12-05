@@ -15,6 +15,7 @@ settings still ask for a password.
     sevsettings-gui          the window
     sevsettings-gui --dump   the model it would build, as text
 """
+import json
 import os
 import re
 import shlex
@@ -58,6 +59,103 @@ SUBGROUPS = {
         ("Other", lambda s: True),
     ],
 }
+
+
+def in_terminal(*cmd):
+    """Run a terminal tool in a floating window that waits for a key."""
+    line = " ".join(shlex.quote(c) for c in cmd)
+    return ["foot", "--app-id", "sev-float", "-W", "100x30", "sh", "-c",
+            line + '; printf "\n  press any key"; read -rsn1']
+
+
+# The things that are their own programs. The window does not reimplement
+# them — it says where they live. A settings window that silently has no
+# "Displays" sends people looking for a tool they cannot find, which is
+# exactly what this one did when it was first built.
+DEVICES = [
+    ("Displays — saved layouts", "Save and load a screen layout, and what "
+     "happens when the laptop lid closes", ["sevdisplay"]),
+    ("Network", "Wi-Fi and wired connections",
+     ["foot", "--app-id", "sevnet", "-W", "80x24", "nmtui"]),
+    ("Bluetooth", "Pair and connect devices",
+     ["foot", "--app-id", "sevbt", "-W", "90x26", "bluetui"]),
+    ("Sound", "Output and input devices, and the volume of each program",
+     ["pavucontrol"]),
+    ("Keyboard layout", "Which layout the keyboard uses", ["sevkeyboard"]),
+    ("Packages", "Search, install and remove software", ["sevpkg"]),
+    ("Updates", "Update the system, with a snapshot first on btrfs",
+     ["foot", "--app-id", "sevupdate", "sevupdate", "--wait"]),
+    ("Snapshots", "The snapshots taken before updates (btrfs)",
+     in_terminal("sevsnap", "list")),
+    ("Clipboard history", "What you have copied", ["sevclip"]),
+    ("Home folders", "Check and repair the English folder names",
+     in_terminal("sevdirs")),
+]
+
+CHECKS = [
+    ("Doctor", "Look the system over and report what is wrong",
+     in_terminal("sev", "doctor")),
+    ("Measurements", "Memory, disk and boot time, measured the same way each time",
+     in_terminal("sevbench")),
+    ("Compare configs", "What your config files have that the defaults do not",
+     in_terminal("sevconfig", "status")),
+    ("Reset configs", "Put the config files back to the SeverianOS defaults",
+     in_terminal("sevconfig", "reset"),
+     "Your own changes to the config files are overwritten with the "
+     "SeverianOS defaults. Settings you made in this window are kept — they "
+     "live in user.toml, not in the config files."),
+]
+
+
+def facts():
+    """A few true things about this machine, for the About section."""
+    def run(*cmd):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True,
+                                  timeout=15).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+    out = []
+    rel = {}
+    try:
+        for line in open("/etc/os-release", encoding="utf-8"):
+            k, _, v = line.partition("=")
+            rel[k.strip()] = v.strip().strip('"')
+    except OSError:
+        pass
+    out.append(("System", rel.get("PRETTY_NAME") or rel.get("NAME", "SeverianOS")))
+    out.append(("Kernel", run("uname", "-r")))
+    try:
+        up = float(open("/proc/uptime").read().split()[0])
+        out.append(("Up for", "%d h %d min" % (up // 3600, (up % 3600) // 60)))
+    except (OSError, ValueError):
+        pass
+    n = run("sh", "-c", "pacman -Qq 2>/dev/null | wc -l")
+    if n and n != "0":
+        out.append(("Packages", n))
+    mem = run("sh", "-c", "free -m | awk '/^Mem:/ {printf \"%s of %s MiB\", $3, $2}'")
+    if mem:
+        out.append(("Memory in use", mem))
+    disk = run("sh", "-c", "df -h --output=used,size,pcent / | tail -1 | tr -s ' '")
+    if disk:
+        out.append(("Disk", disk.strip()))
+    return [(k, v) for k, v in out if v]
+
+
+def shortcuts():
+    """Every binding, from sevhelp's machine-readable output — never from
+    its pretty one, which pads by characters and merges rows."""
+    try:
+        out = subprocess.run(["sevhelp", "--tsv"], capture_output=True,
+                             text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    rows = []
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3:
+            rows.append(tuple(parts))
+    return rows
 
 
 class Setting:
@@ -497,7 +595,57 @@ def run_gui():
 
             return w, setter
 
-        # string, path, list
+        if t == "path":
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            w = Gtk.Entry()
+            w.set_width_chars(18)
+            guard = [False]
+
+            def on_typed(entry):
+                if not guard[0]:
+                    queue(s.key, entry.get_text())
+
+            w.connect("activate", on_typed)
+            w.connect("focus-out-event", lambda e, _ev: on_typed(e))
+            pick = Gtk.Button(label="choose")
+
+            def on_pick(_b):
+                d = Gtk.FileChooserDialog(
+                    title="Choose a file", transient_for=win, modal=True,
+                    action=Gtk.FileChooserAction.OPEN)
+                d.add_buttons("Cancel", Gtk.ResponseType.CANCEL,
+                              "Choose", Gtk.ResponseType.OK)
+                here = w.get_text().strip()
+                if here:
+                    d.set_filename(here)
+                else:
+                    d.set_current_folder(os.path.expanduser("~/Pictures"))
+                if "wallpaper" in s.key or "image" in s.key:
+                    f = Gtk.FileFilter()
+                    f.set_name("Images")
+                    for mime in ("image/png", "image/jpeg", "image/webp"):
+                        f.add_mime_type(mime)
+                    d.add_filter(f)
+                if d.run() == Gtk.ResponseType.OK:
+                    chosen = d.get_filename()
+                    guard[0] = True
+                    w.set_text(chosen)
+                    guard[0] = False
+                    queue(s.key, chosen)
+                d.destroy()
+
+            pick.connect("clicked", on_pick)
+            box.pack_start(w, False, False, 0)
+            box.pack_start(pick, False, False, 0)
+
+            def setter(v):
+                guard[0] = True
+                w.set_text("" if v is None else str(v))
+                guard[0] = False
+
+            return box, setter
+
+        # string, list
         w = Gtk.Entry()
         w.set_width_chars(22)
         guard = [False]
@@ -618,6 +766,335 @@ def run_gui():
     content.pack_start(tpanel, False, False, 0)
     sections.append((thead, [(None, [tpanel])]))
 
+    def launch_row(name, desc, cmd, button="open", confirm=None):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.get_style_context().add_class("srow")
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        a = Gtk.Label(label=name, xalign=0.0)
+        b = Gtk.Label(label=desc, xalign=0.0)
+        b.set_line_wrap(True)
+        b.set_max_width_chars(64)
+        b.get_style_context().add_class("skey")
+        text.pack_start(a, False, False, 0)
+        text.pack_start(b, False, False, 0)
+        row.pack_start(text, True, True, 0)
+        btn = Gtk.Button(label=button)
+
+        def on_open(_b, c=cmd, n=name, q=confirm):
+            if q:
+                d = Gtk.MessageDialog(
+                    transient_for=win, modal=True,
+                    message_type=Gtk.MessageType.QUESTION,
+                    buttons=Gtk.ButtonsType.OK_CANCEL, text=n + "?")
+                d.format_secondary_text(q)
+                answer = d.run()
+                d.destroy()
+                if answer != Gtk.ResponseType.OK:
+                    set_status("nothing was changed")
+                    return
+            try:
+                subprocess.Popen(c, start_new_session=True)
+                set_status("opened %s" % n.lower())
+            except OSError as exc:
+                set_status("%s could not be opened: %s" % (n, exc), True)
+
+        btn.connect("clicked", on_open)
+        row.pack_end(btn, False, False, 0)
+        row.search_text = " ".join((name, desc)).lower()
+        return row
+
+    def simple_section(title, entries, button="open"):
+        head = section_header(title)
+        content.pack_start(head, False, False, 0)
+        anchors[title] = head
+        rows = []
+        for entry in entries:
+            name, desc, cmd = entry[0], entry[1], entry[2]
+            r = launch_row(name, desc, cmd, button,
+                           entry[3] if len(entry) > 3 else None)
+            content.pack_start(r, False, False, 0)
+            rows.append(r)
+        sections.append((head, [(None, rows)]))
+        return rows
+
+    # ── Screens ─────────────────────────────────────────────────────
+    # Drawn with real widgets on a Gtk.Fixed, not a DrawingArea: cairo is
+    # only an optional dependency of python-gobject, and a drawn panel is
+    # simply blank where it is missing.
+    def screens_panel():
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        try:
+            raw = subprocess.run(["sevdisplay", "list"], capture_output=True,
+                                 text=True, timeout=10).stdout
+            outs = json.loads(raw) if raw.strip() else []
+        except (OSError, subprocess.SubprocessError, ValueError):
+            outs = []
+        if not outs:
+            note = Gtk.Label(xalign=0.0, label=(
+                "No screens to show — this reads them from the running Sway "
+                "session."))
+            note.get_style_context().add_class("skey")
+            box.pack_start(note, False, False, 0)
+            return box
+
+        def rect(o):
+            r = o.get("rect") or {}
+            return (r.get("x", 0), r.get("y", 0),
+                    r.get("width", 0) or 1280, r.get("height", 0) or 720)
+
+        live = [o for o in outs if o.get("active")] or outs
+        xs = [rect(o)[0] for o in live]
+        ys = [rect(o)[1] for o in live]
+        x2 = [rect(o)[0] + rect(o)[2] for o in live]
+        y2 = [rect(o)[1] + rect(o)[3] for o in live]
+        span_w = max(max(x2) - min(xs), 1)
+        span_h = max(max(y2) - min(ys), 1)
+        CW, CH, PAD = 700, 230, 16
+        f = min((CW - 2 * PAD) / span_w, (CH - 2 * PAD) / span_h)
+        off_x = PAD - min(xs) * f
+        off_y = PAD - min(ys) * f
+
+        hint = Gtk.Label(xalign=0.0, label=(
+            "Drag a screen to move it. Edges snap to the screen next to "
+            "them, and the layout is saved as you drop it."))
+        hint.get_style_context().add_class("skey")
+        box.pack_start(hint, False, False, 0)
+
+        fixed = Gtk.Fixed()
+        canvas = Gtk.EventBox()
+        canvas.get_style_context().add_class("scanvas")
+        canvas.set_size_request(CW, CH)
+        canvas.add(fixed)
+        box.pack_start(canvas, False, False, 8)
+
+        tiles = {}          # name -> (widget, [lx, ly, lw, lh])
+
+        def place_widget(name):
+            w, g = tiles[name]
+            fixed.move(w, int(off_x + g[0] * f), int(off_y + g[1] * f))
+
+        def snap(name):
+            """Pull the dragged screen onto its neighbours' edges."""
+            g = tiles[name][1]
+            near = max(40, int(26 / f))
+            for other, (_w, h) in tiles.items():
+                if other == name:
+                    continue
+                for mine, theirs in ((g[0], h[0]), (g[0], h[0] + h[2]),
+                                     (g[0] + g[2], h[0])):
+                    if abs(mine - theirs) <= near:
+                        g[0] += theirs - mine
+                        break
+                for mine, theirs in ((g[1], h[1]), (g[1], h[1] + h[3]),
+                                     (g[1] + g[3], h[1])):
+                    if abs(mine - theirs) <= near:
+                        g[1] += theirs - mine
+                        break
+
+        for o in live:
+            name = o.get("name", "?")
+            lx, ly, lw, lh = rect(o)
+            tile = Gtk.EventBox()
+            tile.get_style_context().add_class("sscreen")
+            if not o.get("active"):
+                tile.get_style_context().add_class("sscreen-off")
+            cap = Gtk.Label(label="%s\n%d × %d" % (name, lw, lh),
+                            justify=Gtk.Justification.CENTER)
+            tile.add(cap)
+            tile.set_size_request(max(int(lw * f), 70), max(int(lh * f), 46))
+            tile.add_events(Gdk.EventMask.BUTTON_PRESS_MASK
+                            | Gdk.EventMask.BUTTON_RELEASE_MASK
+                            | Gdk.EventMask.POINTER_MOTION_MASK)
+            tiles[name] = (tile, [lx, ly, lw, lh])
+            fixed.put(tile, int(off_x + lx * f), int(off_y + ly * f))
+
+            drag = {}
+
+            def on_press(_w, ev, n=name, d=drag):
+                d["from"] = (ev.x_root, ev.y_root)
+                d["at"] = tuple(tiles[n][1][:2])
+                return True
+
+            def on_motion(_w, ev, n=name, d=drag):
+                if "from" not in d:
+                    return False
+                g = tiles[n][1]
+                g[0] = int(d["at"][0] + (ev.x_root - d["from"][0]) / f)
+                g[1] = int(d["at"][1] + (ev.y_root - d["from"][1]) / f)
+                place_widget(n)
+                return True
+
+            def on_release(_w, _ev, n=name, d=drag):
+                if "from" not in d:
+                    return False
+                d.pop("from")
+                snap(n)
+                place_widget(n)
+                g = tiles[n][1]
+                try:
+                    subprocess.run(["sevdisplay", "place", n,
+                                    str(g[0]), str(g[1])], timeout=10)
+                    set_status("%s is now at %d, %d" % (n, g[0], g[1]))
+                except (OSError, subprocess.SubprocessError) as exc:
+                    set_status("%s could not be moved: %s" % (n, exc), True)
+                return True
+
+            tile.connect("button-press-event", on_press)
+            tile.connect("motion-notify-event", on_motion)
+            tile.connect("button-release-event", on_release)
+
+        # one row per screen: resolution, scale, rotation, on/off
+        for o in live:
+            name = o.get("name", "?")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            row.get_style_context().add_class("srow")
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            a = Gtk.Label(label=name, xalign=0.0)
+            make = " ".join(x for x in (o.get("make"), o.get("model"))
+                            if x and x != "Unknown")
+            b = Gtk.Label(label=make or "screen", xalign=0.0)
+            b.get_style_context().add_class("skey")
+            text.pack_start(a, False, False, 0)
+            text.pack_start(b, False, False, 0)
+            row.pack_start(text, True, True, 0)
+
+            modes, seen = [], set()
+            for m in o.get("modes") or []:
+                label = "%dx%d@%.3fHz" % (m.get("width", 0), m.get("height", 0),
+                                          (m.get("refresh", 0) or 0) / 1000.0)
+                if label not in seen:
+                    seen.add(label)
+                    modes.append(label)
+            cm = o.get("current_mode") or {}
+            now = "%dx%d@%.3fHz" % (cm.get("width", 0), cm.get("height", 0),
+                                    (cm.get("refresh", 0) or 0) / 1000.0)
+            mode_cb = Gtk.ComboBoxText()
+            for m in modes:
+                mode_cb.append_text(m)
+            if now in modes:
+                mode_cb.set_active(modes.index(now))
+
+            def on_mode(cb, n=name):
+                m = cb.get_active_text()
+                if m:
+                    subprocess.run(["sevdisplay", "mode", n, m], timeout=10)
+                    set_status("%s: %s" % (n, m))
+
+            mode_cb.connect("changed", on_mode)
+            row.pack_start(mode_cb, False, False, 0)
+
+            scale_cb = Gtk.ComboBoxText()
+            scales = ["1", "1.25", "1.5", "1.75", "2"]
+            for v in scales:
+                scale_cb.append_text(v)
+            cur = ("%g" % float(o.get("scale") or 1))
+            if cur in scales:
+                scale_cb.set_active(scales.index(cur))
+
+            def on_scale(cb, n=name):
+                v = cb.get_active_text()
+                if v:
+                    subprocess.run(["sevdisplay", "scale", n, v], timeout=10)
+                    set_status("%s: scale %s" % (n, v))
+
+            scale_cb.connect("changed", on_scale)
+            row.pack_start(scale_cb, False, False, 0)
+
+            rot_cb = Gtk.ComboBoxText()
+            rots = ["normal", "90", "180", "270"]
+            for v in rots:
+                rot_cb.append_text(v)
+            tr = str(o.get("transform") or "normal")
+            rot_cb.set_active(rots.index(tr) if tr in rots else 0)
+
+            def on_rot(cb, n=name):
+                v = cb.get_active_text()
+                if v:
+                    subprocess.run(["sevdisplay", "rotate", n,
+                                    "0" if v == "normal" else v], timeout=10)
+                    set_status("%s: %s" % (n, v))
+
+            rot_cb.connect("changed", on_rot)
+            row.pack_start(rot_cb, False, False, 0)
+
+            sw = Gtk.Switch()
+            sw.set_active(bool(o.get("active")))
+            sw.set_valign(Gtk.Align.CENTER)
+
+            def on_power(switch, _state, n=name):
+                if len(live) == 1 and not switch.get_active():
+                    set_status("that is the only screen", True)
+                    return True
+                subprocess.run(["sevdisplay",
+                                "on" if switch.get_active() else "off", n],
+                               timeout=10)
+                set_status("%s is %s" % (n, "on" if switch.get_active()
+                                         else "off"))
+                return False
+
+            sw.connect("state-set", on_power)
+            row.pack_start(sw, False, False, 0)
+            box.pack_start(row, False, False, 0)
+        return box
+
+    shead = section_header("Screens")
+    content.pack_start(shead, False, False, 0)
+    anchors["Screens"] = shead
+    spanel = screens_panel()
+    content.pack_start(spanel, False, False, 0)
+    sections.append((shead, [(None, [spanel])]))
+
+    device_rows = simple_section("Devices", DEVICES)
+    check_rows = simple_section("Checks", CHECKS, "run")
+
+    ahead = section_header("About")
+    content.pack_start(ahead, False, False, 0)
+    anchors["About"] = ahead
+    about_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    for k, val in facts():
+        r = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        r.get_style_context().add_class("srow")
+        lk = Gtk.Label(label=k, xalign=0.0)
+        lv = Gtk.Label(label=val, xalign=1.0)
+        lv.get_style_context().add_class("skey")
+        r.pack_start(lk, True, True, 0)
+        r.pack_end(lv, False, False, 0)
+        about_box.pack_start(r, False, False, 0)
+    content.pack_start(about_box, False, False, 0)
+    sections.append((ahead, [(None, [about_box])]))
+
+    khead = section_header("Keys")
+    content.pack_start(khead, False, False, 0)
+    anchors["Keys"] = khead
+    keys_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    note = Gtk.Label(xalign=0.0, label=(
+        "Read from the Sway config that is really loaded, so this cannot "
+        "drift from the keys. Changing them in here comes next; for now, a "
+        "binding of your own in ~/.config/sway/config.d/ wins and shows up "
+        "below."))
+    note.set_line_wrap(True)
+    note.get_style_context().add_class("skey")
+    keys_box.pack_start(note, False, False, 0)
+    last_sec = None
+    for sec, combo, desc in shortcuts():
+        if sec != last_sec:
+            g = Gtk.Label(label=sec, xalign=0.0)
+            g.get_style_context().add_class("sgroup")
+            keys_box.pack_start(g, False, False, 0)
+            last_sec = sec
+        r = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        r.get_style_context().add_class("srow")
+        lk = Gtk.Label(label=combo, xalign=0.0)
+        lk.get_style_context().add_class("skeycombo")
+        ld = Gtk.Label(label=desc, xalign=0.0)
+        ld.set_line_wrap(True)
+        lk.set_size_request(260, -1)
+        r.pack_start(lk, False, False, 0)
+        r.pack_start(ld, True, True, 0)
+        keys_box.pack_start(r, False, False, 0)
+    content.pack_start(keys_box, False, False, 0)
+    sections.append((khead, [(None, [keys_box])]))
+
     for title in list(anchors):
         item = Gtk.Label(label=title, xalign=0.0)
         item.get_style_context().add_class("sitem")
@@ -643,18 +1120,20 @@ def run_gui():
     content.pack_start(nothing, False, False, 0)
 
     def visible_for(row):
-        return by_key_of(row).changed or by_key_of(row).explicit
+        st = by_key.get(row.search_text.split(" ", 1)[0])
+        return bool(st and (st.changed or st.explicit))
 
     def on_search(entry):
         q = entry.get_text().strip().lower()
         words = q.split()
         hits = 0
-        for r in all_rows:
+        for r in all_rows + device_rows + check_rows:
             ok = all(w in r.search_text for w in words)
             r.set_visible(ok)
             if ok:
-                r.undo_button.set_visible(visible_for(r))
                 hits += 1
+                if hasattr(r, "undo_button"):
+                    r.undo_button.set_visible(visible_for(r))
         # a heading with nothing under it is noise, so it goes too
         for head, gentries in sections:
             any_sec = False
@@ -662,7 +1141,7 @@ def run_gui():
                 any_g = any(r.get_visible() for r in rws) if words else True
                 if ghead:
                     ghead.set_visible(any_g)
-                if isinstance(rws[0], Gtk.Box) and rws[0] is tpanel:
+                if rws and rws[0] in (tpanel, about_box, keys_box, spanel):
                     any_g = not words
                     rws[0].set_visible(any_g)
                 any_sec = any_sec or any_g
@@ -672,6 +1151,7 @@ def run_gui():
 
     def by_key_of(row):
         return by_key[row.search_text.split(" ", 1)[0]]
+
 
     search.connect("search-changed", on_search)
 
@@ -748,6 +1228,12 @@ def apply_css(Gtk, Gdk, by_key):
     .sgroup { color: #%(gold)s; padding: 14px 0 4px 0; font-weight: bold; }
     .srow { padding: 7px 0; border-bottom: 1px solid #%(line)s; }
     .skey { color: #%(muted)s; font-size: 85%%; }
+    .skeycombo { color: #%(gold)s; }
+    .scanvas { background: #%(bg)s; border: 1px solid #%(line)s;
+               border-radius: 4px; }
+    .sscreen { background: #%(surface2)s; border: 1px solid #%(accent)s;
+               border-radius: 3px; color: #%(bright)s; }
+    .sscreen-off { border-color: #%(muted)s; color: #%(muted)s; }
     .sundo { padding: 0 8px; font-size: 85%%; }
     .sstatus { padding: 7px 14px; background: #%(surface)s;
                border-top: 1px solid #%(line)s; color: #%(muted3)s; }

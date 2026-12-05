@@ -122,6 +122,13 @@ derive() {
                 print "tune.dirty_background_bytes\t" V["tune.dirty_background_mb"] * 1048576
             if ("tune.writeback_sec" in V)
                 print "tune.writeback_cs\t" V["tune.writeback_sec"] * 100
+            if ("notify.timeout_sec" in V)
+                print "notify.timeout_ms\t" V["notify.timeout_sec"] * 1000
+            if ("input.mouse_speed" in V) {
+                sp["slower"] = "-0.6"; sp["slow"] = "-0.3"; sp["normal"] = "0"
+                sp["fast"] = "0.3";    sp["faster"] = "0.6"
+                print "input.mouse_accel_n\t" sp[V["input.mouse_speed"]]
+            }
             if ("tune.nmi_watchdog" in V)
                 print "tune.nmi_watchdog_n\t" (V["tune.nmi_watchdog"] == "true" ? 1 : 0)
         }
@@ -458,6 +465,12 @@ run_actions() {
     fi
     if [[ -n $tz && $tz != "$(timedatectl show -p Timezone --value 2>/dev/null)" ]]; then
         timedatectl set-timezone "$tz" && say "time zone is now $tz"
+    fi
+    local ntp want
+    want=$(value_of time.ntp)
+    ntp=$(timedatectl show -p NTP --value 2>/dev/null)
+    if [[ -n $want && -n $ntp && $want != "$ntp" ]]; then
+        timedatectl set-ntp "$want" && say "network time is now $want"
     fi
 }
 

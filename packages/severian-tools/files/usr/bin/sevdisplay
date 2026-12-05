@@ -3,6 +3,15 @@
 # saved profiles and what happens when the laptop lid closes.
 # Changes are kept in ~/.config/sway/config.d/90-sevsettings.conf,
 # profiles in ~/.config/sev/displays/.
+#
+#   sevdisplay                  the menu
+#   sevdisplay list             every screen as JSON (swaymsg)
+#   sevdisplay place NAME X Y   put a screen at that spot in the layout
+#   sevdisplay mode NAME WxH@R  resolution
+#   sevdisplay scale NAME N     scale
+#   sevdisplay rotate NAME T    0, 90, 180, 270, flipped-…
+#   sevdisplay on|off NAME      turn a screen on or off
+#   sevdisplay forget NAME      drop every saved line for that screen
 set -uo pipefail
 
 SWAYD=${XDG_CONFIG_HOME:-$HOME/.config}/sway/config.d
@@ -136,7 +145,26 @@ identify() {
     done < <(outputs | jq -r '.[] | select(.active) | .name')
 }
 
+# Non-interactive, for the settings window. The window never writes a sway
+# line itself: the same persist() that the menu uses is the only writer, so
+# both cannot drift apart.
+direct() {
+    local cmd=$1 o=${2-}
+    case $cmd in
+        list)   outputs ;;
+        place)  persist "out-$o-pos"       "output $o pos $3 $4" ;;
+        mode)   persist "out-$o-mode"      "output $o mode $3" ;;
+        scale)  persist "out-$o-scale"     "output $o scale $3" ;;
+        rotate) persist "out-$o-transform" "output $o transform $3" ;;
+        on)     persist "out-$o-power"     "output $o enable" ;;
+        off)    persist "out-$o-power"     "output $o disable" ;;
+        forget) forget "out-$o-" ;;
+        *)      printf 'sevdisplay: unknown command %s\n' "$cmd" >&2; return 1 ;;
+    esac
+}
+
 # --- main ----------------------------------------------------------------
+if (( $# )); then direct "$@"; exit $?; fi
 c=$(printf '%s\n' arrange resolution scale rotate "on / off" profiles "laptop lid" "show screens" | pick Displays) || exit 0
 case $c in
     arrange) arrange ;; resolution) resolution ;; scale) scale ;; rotate) rotate ;;

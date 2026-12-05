@@ -9,6 +9,7 @@ padding=12
 margin=10
 width=340
 default-timeout=6000
+anchor=top-right
 format=<b>%s</b>\n%b
 
 [urgency=low]

@@ -243,6 +243,54 @@ render() {
     printf '\n  %spress any key to close%s\n' "$m" "$r"
 }
 
+# One line per binding, for the settings window and for scripts: section,
+# keys, description. Never parse the pretty output — it pads by characters,
+# merges rows and marks things with symbols that are several bytes wide.
+tsv() {
+    local sec g label
+    local -A merged=()
+    local all=() live=() order_all=() sig into
+    mapfile -t all < <(printf '%s\n' "${!g_keys[@]}" | sort -n)
+    for g in "${all[@]}"; do
+        sig="${g_sec[$g]}|${g_desc[$g]}|${g_label[$g]}"
+        into=${merged[$sig]:-}
+        if [[ -n $into ]]; then
+            g_keys[$into]+="$SEP${g_keys[$g]}"
+        else
+            merged[$sig]=$g
+            live+=("$g")
+        fi
+    done
+    for sec in "${order[@]}"; do order_all+=("$sec"); done
+    for g in "${live[@]}"; do
+        sec=${g_sec[$g]}
+        [[ " ${order_all[*]} " == *" $sec "* ]] || order_all+=("$sec")
+    done
+    for sec in "${order_all[@]}"; do
+        for g in "${live[@]}"; do
+            [[ ${g_sec[$g]} == "$sec" ]] || continue
+            label=${g_label[$g]}
+            [[ -n $label ]] || label=${g_keys[$g]//$SEP/$DOT}
+            printf '%s\t%s\t%s\n' "$sec" "$label" "${g_desc[$g]}"
+        done
+    done
+    local n key cmd
+    for n in "${!keys[@]}"; do
+        key=${keys[$n]}
+        [[ -n ${unbound[$key]:-} ]] && continue
+        (( last[$key] == n )) || continue
+        [[ -n ${grps[$n]} ]] && continue
+        (( mine[$n] )) || continue
+        cmd=${cmds[$n]}
+        printf 'your own\t%s\t%s\n' "$key" "${cmd:0:60}"
+    done
+}
+
+if [[ ${1:-} == --tsv ]]; then
+    tsv
+    exit 0
+fi
+
 out=$(render)
 rows=${LINES:-0}
 (( rows )) || rows=$(tput lines 2>/dev/null || echo 24)
