@@ -30,6 +30,9 @@ if [[ $mode == reset ]]; then
     exit 0
 fi
 
+command -v qemu-system-x86_64 >/dev/null ||
+    { echo "qemu missing: sudo pacman -S qemu-desktop"; exit 1; }
+
 pkill -f "qemu-system-x86_64.*severian-vm" 2>/dev/null && sleep 1 || true
 
 # shellcheck disable=SC2054  # commas are part of qemu options

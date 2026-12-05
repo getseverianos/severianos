@@ -49,8 +49,8 @@
     "tooltip-format": "{used:0.1f} / {total:0.1f} GiB"
   },
   "custom/temp": {
-    "format": "<span color='#6f6a62'>temp</span> {}",
-    "exec": "sevtemp 85", "return-type": "json", "interval": 5
+    "format": "{}",
+    "exec": "sevtemp 85 6f6a62", "return-type": "json", "interval": 5
   },
   "network": {
     "format-wifi": "<span color='#6f6a62'>wlan</span> {signalStrength}%",

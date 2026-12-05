@@ -1,19 +1,28 @@
 #!/usr/bin/env bash
 # sevtemp — CPU temperature for Waybar (AMD k10temp/zenpower, Intel coretemp, ACPI fallback)
-# Prints JSON for "return-type": "json". No usable sensor → empty text, the module hides.
+# Prints JSON for "return-type": "json". No usable sensor → empty text, and the
+# module really does disappear: the word "temp" is part of this output, not of
+# Waybar's format string. A label in the format string stays on screen when the
+# value is empty, which is what a machine without a sensor used to show.
 # Implausible readings (below 20 °C or above 120 °C) are skipped: k10temp on
 # AMD Trinity/Richland APUs (e.g. A10-6700) only reports a relative value.
 
 crit=${1:-85}
+label=${2:-}          # colour for the word "temp"; empty prints it plain
+if [[ -n $label ]]; then
+    lbl="<span color='#$label'>temp</span> "
+else
+    lbl="temp "
+fi
 for want in k10temp zenpower coretemp cpu_thermal acpitz; do
-    for h in /sys/class/hwmon/hwmon*; do
+    for h in "${SEVTEMP_HWMON:-/sys/class/hwmon}"/hwmon*; do
         [[ $(cat "$h/name" 2>/dev/null) == "$want" ]] || continue
         for t in "$h"/temp*_input; do
             [[ -r $t ]] || continue
             v=$(( $(cat "$t") / 1000 ))
             (( v < 20 || v > 120 )) && continue
             cls=; (( v >= crit )) && cls=critical
-            printf '{"text":"%s°","tooltip":"%s","class":"%s"}\n' "$v" "$want" "$cls"
+            printf '{"text":"%s%s°","tooltip":"%s","class":"%s"}\n' "$lbl" "$v" "$want" "$cls"
             exit 0
         done
     done

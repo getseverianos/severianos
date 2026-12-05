@@ -104,6 +104,24 @@ copy of them.
 - Costs one new package, `python-gobject`. Python itself was already here:
   reflector, which fetches our mirrors, is a Python program
 
+### Found by booting the ISO
+
+The first build since November, tried in QEMU, showed two things that never
+appear on a machine with real hardware:
+
+- **A temperature reading with no sensor left the word behind.** `sevtemp`
+  correctly printed nothing where there is no usable sensor, but the label
+  `temp` lived in Waybar's format string, so the bar showed a heading with
+  no value — on the one kind of machine most people try a distribution on
+  first. The label is part of `sevtemp`'s own output now, so an empty
+  reading takes the whole module with it
+- **`scripts/vm.sh` checked for the UEFI firmware but not for QEMU itself**,
+  so a machine with neither reported the missing packages one at a time
+
+`sevtemp` also takes `SEVTEMP_HWMON` now, which is how the four cases above
+(sensor, critical, implausible reading, no sensor at all) could be tested
+without the hardware.
+
 ### Two small repairs
 
 - **`sevconfig reset` takes more than one app.** `sevconfig reset sway mako`
