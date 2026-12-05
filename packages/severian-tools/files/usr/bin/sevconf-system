@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# sevconf-system — apply machine settings in one go, for the settings window
+#
+#   sevconf-system KEY=VALUE [KEY=VALUE ...]
+#
+# The window runs as you, never as root. When you change a machine setting it
+# collects them and calls this once through pkexec, so you are asked for the
+# password once instead of once per setting.
+#
+# It only accepts keys the schema marks as machine settings, and every value
+# still goes through sevconf, which validates it. This is deliberately not a
+# general "run something as root" door.
+set -uo pipefail
+
+SHARE=${SEVCONF_SHARE:-/usr/share/severian}
+SCHEMA=$SHARE/schema
+SEVCONF=${SEVCONF_BIN:-sevconf}
+
+die() { printf 'sevconf-system: %s\n' "$*" >&2; exit 1; }
+
+(( EUID == 0 )) || die "needs root (the settings window calls this through pkexec)"
+(( $# )) || die "usage: sevconf-system KEY=VALUE [KEY=VALUE ...]"
+[[ -r $SCHEMA ]] || die "no schema at $SCHEMA"
+
+scope_of() {
+    awk -F'|' -v k="$1" '
+        /^[a-z]/ { key=$1; gsub(/ /,"",key)
+                   if (key == k) { s=$4; gsub(/ /,"",s); print s; exit } }' "$SCHEMA"
+}
+
+declare -a keys vals
+for pair in "$@"; do
+    [[ $pair == *=* ]] || die "not a KEY=VALUE pair: $pair"
+    k=${pair%%=*}; v=${pair#*=}
+    [[ $k =~ ^[a-z][a-z0-9_.]*$ ]] || die "not a key: $k"
+    s=$(scope_of "$k")
+    [[ -n $s ]]        || die "$k is not in the schema"
+    [[ $s == system ]] || die "$k is not a machine setting (it is $s) — the window writes those as you"
+    keys+=("$k"); vals+=("$v")
+done
+
+for i in "${!keys[@]}"; do
+    "$SEVCONF" --system set --no-apply "${keys[i]}" "${vals[i]}" >/dev/null ||
+        die "${keys[i]} = ${vals[i]} was refused"
+done
+"$SEVCONF" --system apply || die "the machine files could not be written"
+printf 'sevconf-system: %d setting(s) applied\n' "${#keys[@]}"

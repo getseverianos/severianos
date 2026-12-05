@@ -160,8 +160,15 @@ verify() {
         bash -n "$f" || { printf '  %s✗ syntax error: %s%s\n' "$E" "${f#$ROOT/}" "$R"; bad=1; }
     done
     while read -r f; do
-        head -c 100 "$f" | grep -q 'bash' || continue
-        bash -n "$f" || { printf '  %s✗ syntax error: %s%s\n' "$E" "${f#$ROOT/}" "$R"; bad=1; }
+        if head -c 100 "$f" | grep -q bash; then
+            bash -n "$f" ||
+                { printf '  %s✗ syntax error: %s%s\n' "$E" "${f#$ROOT/}" "$R"; bad=1; }
+        elif head -c 100 "$f" | grep -q python; then
+            # ast.parse, not py_compile: py_compile drops a __pycache__ next to
+            # the source, and that would end up inside the package.
+            python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$f" ||
+                { printf '  %s✗ syntax error: %s%s\n' "$E" "${f#$ROOT/}" "$R"; bad=1; }
+        fi
     done < <(find "$ROOT"/packages/*/files/usr/bin -type f 2>/dev/null)
     (( bad == 0 )) || die "fix the scripts above"
     ok "every shipped script parses"

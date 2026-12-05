@@ -2,7 +2,7 @@
 # Meta package: installing this turns a base system into SeverianOS.
 pkgname=severian-desktop
 pkgver=0.1.0
-pkgrel=8
+pkgrel=9
 pkgdesc='SeverianOS desktop: Sway with everything needed for daily use'
 arch=('any')
 url='https://github.com/getseverianos'
@@ -30,6 +30,9 @@ depends=(
     'zathura' 'zathura-pdf-poppler'
     # How a program says "open this file with whatever handles it"
     'xdg-utils'
+    # The settings window. python itself is already here: reflector is a
+    # python program, so this costs the bindings and nothing else.
+    'python-gobject' 'polkit'
     # Audio
     'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'wireplumber'
     # Graphics (AMD + Intel via Mesa)

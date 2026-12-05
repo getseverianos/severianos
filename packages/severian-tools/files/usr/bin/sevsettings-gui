@@ -1,0 +1,812 @@
+#!/usr/bin/env python3
+"""sevsettings-gui — the settings window.
+
+Every field in this window is generated from /usr/share/severian/schema. There
+is no list of settings in this file and there must never be one: `sevsettings`
+was hand-maintained and had fallen to eight of eighty settings, and a
+hand-written window would rot the same way. A new line in the schema appears
+here by itself, the way sevhelp reads the keys out of the live Sway config
+instead of keeping a copy.
+
+Nothing is written directly. Changes go through sevconf, so a file you edited
+by hand is still refused, `sevconf undo` still steps back, and the machine
+settings still ask for a password.
+
+    sevsettings-gui          the window
+    sevsettings-gui --dump   the model it would build, as text
+"""
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+SHARE = os.environ.get("SEVCONF_SHARE", "/usr/share/severian")
+SCHEMA = os.path.join(SHARE, "schema")
+THEMES = os.path.join(SHARE, "themes")
+SEVCONF = os.environ.get("SEVCONF_BIN", "sevconf")
+SEVTHEME = os.environ.get("SEVTHEME_BIN", "sevtheme")
+
+CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+USER_TOML = os.path.join(CONFIG_HOME, "severian", "user.toml")
+SYS_TOML = os.environ.get("SEVCONF_SYSFILE", "/etc/severian/system.toml")
+
+# Which area goes where, in the order the sidebar shows them. An area the
+# schema has but this list does not still appears, at the end, under its own
+# name — so a new area cannot fall out of the window either.
+AREAS = [
+    ("look", "Appearance"),
+    ("bar", "Bar"),
+    ("input", "Input"),
+    ("apps", "Default apps"),
+    ("night", "Night light"),
+    ("idle", "Idle"),
+    ("power", "Power"),
+    ("tune", "Tuning"),
+    ("system", "Machine"),
+]
+
+# Appearance alone holds forty-two settings, so it is cut into groups. The
+# rules are patterns, not a list of keys, for the same reason as above.
+SUBGROUPS = {
+    "look": [
+        ("Colours", lambda s: s.type == "color"),
+        ("Fonts and text", lambda s: ".font" in s.key),
+        ("Menus", lambda s: ".menu_" in s.key),
+        ("Windows", lambda s: any(w in s.key for w in
+                                  ("gaps", "border", "radius", "pad", "cursor"))),
+        ("Other", lambda s: True),
+    ],
+}
+
+
+class Setting:
+    __slots__ = ("key", "type", "default", "scope", "desc", "value", "explicit")
+
+    def __init__(self, key, type_, default, scope, desc):
+        self.key = key
+        self.type = type_
+        self.default = default
+        self.scope = scope
+        self.desc = desc
+        self.value = default
+        self.explicit = False
+
+    @property
+    def area(self):
+        return self.key.split(".", 1)[0]
+
+    @property
+    def label(self):
+        """The description is the label: it is written for a human already."""
+        d = self.desc.strip()
+        return (d[0].upper() + d[1:]) if d else self.key
+
+    @property
+    def choices(self):
+        if self.type.startswith("enum:"):
+            return self.type.split(":", 1)[1].split(",")
+        return []
+
+    @property
+    def base_type(self):
+        return "enum" if self.type.startswith("enum:") else self.type
+
+    @property
+    def changed(self):
+        return self.value != self.default
+
+
+def read_schema(path=SCHEMA):
+    out = []
+    try:
+        text = open(path, encoding="utf-8").read()
+    except OSError as exc:
+        die("cannot read the schema: %s" % exc)
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [p.strip() for p in line.split("|")]
+        if len(parts) < 5 or not re.match(r"^[a-z][a-z0-9_.]*$", parts[0]):
+            continue
+        out.append(Setting(*parts[:5]))
+    return out
+
+
+def unquote(v):
+    v = v.strip()
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+        return v[1:-1]
+    if v.startswith("[") and v.endswith("]"):          # a list, shown as text
+        inner = v[1:-1].strip()
+        if not inner:
+            return ""
+        return ", ".join(unquote(p) for p in inner.split(","))
+    return v
+
+
+def effective_values():
+    """What is in force now, from `sevconf export` — never from its UI."""
+    try:
+        out = subprocess.run([SEVCONF, "export"], capture_output=True, text=True,
+                             timeout=30).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        die("cannot run %s: %s" % (SEVCONF, exc))
+    vals = {}
+    for line in out.splitlines():
+        if line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        vals[k.strip()] = unquote(v)
+    return vals
+
+
+def explicit_keys():
+    """Keys somebody set on purpose, so the window can mark them."""
+    keys = set()
+    for path in (USER_TOML, SYS_TOML):
+        try:
+            text = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        for line in text.splitlines():
+            m = re.match(r"^\s*([a-z][a-z0-9_.]*)\s*=", line)
+            if m:
+                keys.add(m.group(1))
+    return keys
+
+
+def load_model():
+    settings = read_schema()
+    values = effective_values()
+    explicit = explicit_keys()
+    for s in settings:
+        if s.key in values:
+            s.value = values[s.key]
+        s.explicit = s.key in explicit
+    return settings
+
+
+def panels(settings):
+    """[(title, [(group title or None, [Setting, ...]), ...]), ...]"""
+    seen = {s.area for s in settings}
+    order = [(a, t) for a, t in AREAS if a in seen]
+    order += [(a, a.capitalize()) for a in sorted(seen - {a for a, _ in AREAS})]
+
+    out = []
+    for area, title in order:
+        rows = [s for s in settings if s.area == area]
+        rules = SUBGROUPS.get(area)
+        if not rules:
+            out.append((title, [(None, rows)]))
+            continue
+        groups, left = [], list(rows)
+        for gtitle, test in rules:
+            taken = [s for s in left if test(s)]
+            if taken:
+                groups.append((gtitle, taken))
+                left = [s for s in left if s not in taken]
+        if left:
+            groups.append(("Other", left))
+        out.append((title, groups))
+    return out
+
+
+def theme_list():
+    try:
+        names = subprocess.run([SEVTHEME, "names"], capture_output=True, text=True,
+                               timeout=20).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        return []
+    out = []
+    for n in names:
+        path, title, colours = None, n, []
+        for d in (os.path.join(os.path.expanduser("~"), ".local/share/severian/themes"),
+                  THEMES):
+            p = os.path.join(d, n + ".theme")
+            if os.path.exists(p):
+                path = p
+                break
+        if path:
+            for line in open(path, encoding="utf-8"):
+                m = re.match(r"^name\s*=\s*(.+)$", line)
+                if m:
+                    title = m.group(1).strip()
+                m = re.match(r"^(look\.[a-z0-9_]+)\s*=\s*([0-9a-fA-F]{6})\s*$", line)
+                if m and m.group(1) in ("look.bg", "look.surface2", "look.text",
+                                        "look.accent", "look.gold", "look.green"):
+                    colours.append("#" + m.group(2))
+        out.append((n, title, colours))
+    return out
+
+
+def die(msg):
+    sys.stderr.write("sevsettings-gui: %s\n" % msg)
+    sys.exit(1)
+
+
+# ── headless: prove the model is right without a screen ─────────────────
+def dump():
+    settings = load_model()
+    print("%d settings from %s" % (len(settings), SCHEMA))
+    user = sum(1 for s in settings if s.scope == "user")
+    print("  %d user, %d machine, %d set on purpose, %d differ from default"
+          % (user, len(settings) - user,
+             sum(1 for s in settings if s.explicit),
+             sum(1 for s in settings if s.changed)))
+    kinds = {}
+    for s in settings:
+        kinds[s.base_type] = kinds.get(s.base_type, 0) + 1
+    print("  widgets: " + ", ".join("%s×%d" % (k, v) for k, v in sorted(kinds.items())))
+    print()
+    shown = 0
+    for title, groups in panels(settings):
+        total = sum(len(rows) for _, rows in groups)
+        print("══ %s (%d)" % (title, total))
+        for gtitle, rows in groups:
+            if gtitle:
+                print("   ── %s" % gtitle)
+            for s in rows:
+                shown += 1
+                mark = "•" if s.explicit else (" " if not s.changed else "~")
+                extra = ""
+                if s.choices:
+                    extra = "  [%s]" % "|".join(s.choices)
+                if s.scope != "user":
+                    extra += "  (root)"
+                print("     %s %-26s %-10s %-14s %s%s"
+                      % (mark, s.key, s.base_type, s.value, s.label, extra))
+        print()
+    print("themes:")
+    for n, t, c in theme_list():
+        print("   %-14s %-16s %s" % (n, t, " ".join(c)))
+    print()
+    missing = len(settings) - shown
+    print("every setting on a panel: %s" % ("yes" if missing == 0 else "NO, %d missing" % missing))
+    return 0 if missing == 0 else 1
+
+
+# ── the window ──────────────────────────────────────────────────────────
+def run_gui():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk, GLib, Pango
+
+    GLib.set_prgname("sevsettings")
+
+    settings = load_model()
+    by_key = {s.key: s for s in settings}
+    pending = {}           # key -> new value, waiting to be written
+    timer = [None]
+
+    win = Gtk.Window(title="SeverianOS Settings")
+    win.set_default_size(1000, 680)
+
+    status = Gtk.Label(xalign=0.0)
+    status.set_ellipsize(Pango.EllipsizeMode.END)
+
+    def set_status(text, bad=False):
+        status.set_text(text)
+        ctx = status.get_style_context()
+        ctx.remove_class("bad")
+        if bad:
+            ctx.add_class("bad")
+
+    # ── writing ────────────────────────────────────────────────────────
+    def flush():
+        timer[0] = None
+        if not pending:
+            return False
+        user = {k: v for k, v in pending.items() if by_key[k].scope == "user"}
+        root = {k: v for k, v in pending.items() if by_key[k].scope != "user"}
+        pending.clear()
+        notes = []
+
+        if user:
+            for k, v in user.items():
+                r = subprocess.run([SEVCONF, "set", "--no-apply", k, v],
+                                   capture_output=True, text=True)
+                if r.returncode != 0:
+                    notes.append(tail(r.stderr or r.stdout) or ("%s was refused" % k))
+            r = subprocess.run([SEVCONF, "apply"], capture_output=True, text=True)
+            notes.append(summarise_apply(r.stdout + r.stderr, user))
+
+        if root:
+            pairs = ["%s=%s" % (k, v) for k, v in root.items()]
+            r = subprocess.run(["pkexec", "sevconf-system"] + pairs,
+                               capture_output=True, text=True)
+            if r.returncode == 126:
+                notes.append("the password prompt was dismissed, nothing changed")
+            elif r.returncode != 0:
+                notes.append(tail(r.stderr or r.stdout) or "the machine settings were not changed")
+            else:
+                notes.append("machine settings written")
+
+        set_status(" · ".join(n for n in notes if n) or "saved")
+        refresh_values()
+        return False
+
+    def summarise_apply(text, changed):
+        """The last line of sevconf's output is whichever file came last,
+        which reads as if that setting had been changed. Say what happened."""
+        lines = [re.sub(r"\x1b\[[0-9;:]*m", "", l).strip()
+                 for l in (text or "").splitlines() if l.strip()]
+        refused = [l for l in lines if "differ from the defaults" in l
+                   or "stay as they are" in l]
+        wrote = [l for l in lines if l.startswith("wrote ")]
+        what = ", ".join("%s = %s" % (k, v) for k, v in list(changed.items())[:2])
+        if len(changed) > 2:
+            what += " and %d more" % (len(changed) - 2)
+        if refused:
+            return "%s · some files were left alone, see sevconfig diff" % what
+        if wrote:
+            return "%s · %d file%s written" % (what, len(wrote),
+                                               "" if len(wrote) == 1 else "s")
+        return what or (lines[-1] if lines else "")
+
+    def tail(text):
+        lines = [re.sub(r"\x1b\[[0-9;:]*m", "", l).strip()
+                 for l in (text or "").splitlines() if l.strip()]
+        return lines[-1] if lines else ""
+
+    def queue(key, value):
+        pending[key] = str(value)
+        set_status("%s → %s" % (key, value))
+        if timer[0]:
+            GLib.source_remove(timer[0])
+        timer[0] = GLib.timeout_add(700, flush)
+
+    refreshers = []
+
+    def refresh_values():
+        values = effective_values()
+        explicit = explicit_keys()
+        for s in settings:
+            if s.key in values:
+                s.value = values[s.key]
+            s.explicit = s.key in explicit
+        for fn in refreshers:
+            fn()
+
+    # ── one row ────────────────────────────────────────────────────────
+    def make_row(s):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.get_style_context().add_class("srow")
+
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        lab = Gtk.Label(label=s.label, xalign=0.0)
+        lab.set_line_wrap(True)
+        lab.set_max_width_chars(52)
+        sub = Gtk.Label(label=s.key + ("   (needs the root password)" if s.scope != "user" else ""),
+                        xalign=0.0)
+        sub.get_style_context().add_class("skey")
+        text.pack_start(lab, False, False, 0)
+        text.pack_start(sub, False, False, 0)
+        row.pack_start(text, True, True, 0)
+
+        widget, setter = build_widget(s)
+        row.pack_end(widget, False, False, 0)
+
+        undo = Gtk.Button(label="default")
+        undo.get_style_context().add_class("sundo")
+        undo.set_tooltip_text("back to %s" % s.default)
+
+        def on_undo(_b):
+            r = subprocess.run([SEVCONF, "unset", s.key], capture_output=True, text=True)
+            set_status(tail(r.stdout + r.stderr) or ("%s is back to its default" % s.key),
+                       r.returncode != 0)
+            refresh_values()
+
+        undo.connect("clicked", on_undo)
+        row.pack_end(undo, False, False, 0)
+
+        def sync():
+            setter(s.value)
+            undo.set_visible(s.changed or s.explicit)
+
+        refreshers.append(sync)
+        row.search_text = " ".join((s.key, s.label, s.desc)).lower()
+        row.undo_button = undo
+        return row
+
+    def build_widget(s):
+        t = s.base_type
+        if t == "bool":
+            w = Gtk.Switch(halign=Gtk.Align.END, valign=Gtk.Align.CENTER)
+            guard = [False]
+
+            def on_toggle(sw, _state):
+                if not guard[0]:
+                    queue(s.key, "true" if sw.get_active() else "false")
+                return False
+
+            w.connect("state-set", on_toggle)
+
+            def setter(v):
+                guard[0] = True
+                w.set_active(str(v).lower() in ("true", "1", "yes", "on"))
+                guard[0] = False
+
+            return w, setter
+
+        if t == "enum":
+            w = Gtk.ComboBoxText()
+            for c in s.choices:
+                w.append_text(c)
+            guard = [False]
+
+            def on_change(cb):
+                if not guard[0] and cb.get_active_text():
+                    queue(s.key, cb.get_active_text())
+
+            w.connect("changed", on_change)
+
+            def setter(v):
+                guard[0] = True
+                try:
+                    w.set_active(s.choices.index(str(v)))
+                except ValueError:
+                    w.set_active(-1)
+                guard[0] = False
+
+            return w, setter
+
+        if t == "int":
+            adj = Gtk.Adjustment(lower=0, upper=10000, step_increment=1, page_increment=10)
+            w = Gtk.SpinButton(adjustment=adj, numeric=True)
+            w.set_width_chars(6)
+            guard = [False]
+
+            def on_value(sb):
+                if not guard[0]:
+                    queue(s.key, sb.get_value_as_int())
+
+            w.connect("value-changed", on_value)
+
+            def setter(v):
+                guard[0] = True
+                try:
+                    w.set_value(int(float(v)))
+                except (TypeError, ValueError):
+                    w.set_value(0)
+                guard[0] = False
+
+            return w, setter
+
+        if t == "color":
+            w = Gtk.ColorButton()
+            guard = [False]
+
+            def on_colour(btn):
+                if guard[0]:
+                    return
+                c = btn.get_rgba()
+                queue(s.key, "%02x%02x%02x" % (round(c.red * 255),
+                                               round(c.green * 255),
+                                               round(c.blue * 255)))
+
+            w.connect("color-set", on_colour)
+
+            def setter(v):
+                guard[0] = True
+                rgba = Gdk.RGBA()
+                if rgba.parse("#" + str(v).lstrip("#")):
+                    w.set_rgba(rgba)
+                guard[0] = False
+
+            return w, setter
+
+        # string, path, list
+        w = Gtk.Entry()
+        w.set_width_chars(22)
+        guard = [False]
+
+        def on_activate(entry):
+            if not guard[0]:
+                queue(s.key, entry.get_text())
+
+        w.connect("activate", on_activate)
+        w.connect("focus-out-event", lambda e, _ev: on_activate(e))
+
+        def setter(v):
+            guard[0] = True
+            w.set_text("" if v is None else str(v))
+            guard[0] = False
+
+        return w, setter
+
+    # ── the themes panel ───────────────────────────────────────────────
+    def theme_panel():
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.get_style_context().add_class("spanel")
+        intro = Gtk.Label(xalign=0.0, label=(
+            "A theme sets the colours above all at once. It goes through sevconf "
+            "like any other change, so sevconf undo steps back out of one."))
+        intro.set_line_wrap(True)
+        box.pack_start(intro, False, False, 0)
+
+        v_line = by_key["look.line"].value if "look.line" in by_key else "1f1e22"
+        for name, title, colours in theme_list():
+            card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            card.get_style_context().add_class("srow")
+            # Plain boxes with a colour, not a drawing area: cairo is only an
+            # optional dependency of python-gobject, and a theme list that
+            # needs it would be empty on a system that does not have it.
+            swatch = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+            for hexv in colours:
+                chip = Gtk.Box()
+                chip.set_size_request(24, 24)
+                prov = Gtk.CssProvider()
+                prov.load_from_data(("box { background-color: %s;"
+                                      " border: 1px solid #%s; }"
+                                      % (hexv, v_line)).encode())
+                chip.get_style_context().add_provider(
+                    prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+                swatch.pack_start(chip, False, False, 0)
+            card.pack_start(swatch, False, False, 0)
+
+            text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            t1 = Gtk.Label(label=title, xalign=0.0)
+            t2 = Gtk.Label(label=name, xalign=0.0)
+            t2.get_style_context().add_class("skey")
+            text.pack_start(t1, False, False, 0)
+            text.pack_start(t2, False, False, 0)
+            card.pack_start(text, True, True, 0)
+
+            btn = Gtk.Button(label="use")
+
+            def on_apply(_b, n=name):
+                r = subprocess.run([SEVTHEME, "apply", n], capture_output=True, text=True)
+                set_status(tail(r.stdout + r.stderr) or ("theme: %s" % n),
+                           r.returncode != 0)
+                refresh_values()
+
+            btn.connect("clicked", on_apply)
+            card.pack_end(btn, False, False, 0)
+            box.pack_start(card, False, False, 0)
+        return box
+
+    # ── layout ─────────────────────────────────────────────────────────
+    # One long list, not a stack of pages. With a stack, a search could only
+    # ever filter the page you were looking at, so searching for "swap" on the
+    # Appearance page emptied it and hid the one setting you meant. The
+    # sidebar scrolls to a section instead of swapping the content, and the
+    # search then reaches all of them by itself.
+    sidebar = Gtk.ListBox()
+    sidebar.get_style_context().add_class("ssidebar")
+
+    content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    content.get_style_context().add_class("spanel")
+    scroll = Gtk.ScrolledWindow()
+    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    scroll.add(content)
+
+    all_rows = []
+    anchors = {}          # section title -> its heading widget
+    sections = []         # (heading, [(group label or None, [rows])])
+
+    def section_header(text):
+        lab = Gtk.Label(label=text, xalign=0.0)
+        lab.get_style_context().add_class("ssection")
+        return lab
+
+    for title, groups in panels(settings):
+        head = section_header(title)
+        content.pack_start(head, False, False, 0)
+        anchors[title] = head
+        gentries = []
+        for gtitle, rows in groups:
+            ghead = None
+            if gtitle:
+                ghead = Gtk.Label(label=gtitle, xalign=0.0)
+                ghead.get_style_context().add_class("sgroup")
+                content.pack_start(ghead, False, False, 0)
+            rws = []
+            for st in rows:
+                r = make_row(st)
+                all_rows.append(r)
+                rws.append(r)
+                content.pack_start(r, False, False, 0)
+            gentries.append((ghead, rws))
+        sections.append((head, gentries))
+
+    thead = section_header("Themes")
+    content.pack_start(thead, False, False, 0)
+    anchors["Themes"] = thead
+    tpanel = theme_panel()
+    content.pack_start(tpanel, False, False, 0)
+    sections.append((thead, [(None, [tpanel])]))
+
+    for title in list(anchors):
+        item = Gtk.Label(label=title, xalign=0.0)
+        item.get_style_context().add_class("sitem")
+        sidebar.add(item)
+
+    def on_select(_lb, item):
+        if not item:
+            return
+        name = item.get_child().get_text()
+        w = anchors.get(name)
+        if w:
+            adj = scroll.get_vadjustment()
+            y = w.translate_coordinates(content, 0, 0)
+            if y:
+                adj.set_value(min(y[1], adj.get_upper() - adj.get_page_size()))
+
+    sidebar.connect("row-selected", on_select)
+
+    search = Gtk.SearchEntry()
+    search.set_placeholder_text("search all %d settings" % len(settings))
+    nothing = Gtk.Label(label="nothing matches", xalign=0.0)
+    nothing.get_style_context().add_class("skey")
+    content.pack_start(nothing, False, False, 0)
+
+    def visible_for(row):
+        return by_key_of(row).changed or by_key_of(row).explicit
+
+    def on_search(entry):
+        q = entry.get_text().strip().lower()
+        words = q.split()
+        hits = 0
+        for r in all_rows:
+            ok = all(w in r.search_text for w in words)
+            r.set_visible(ok)
+            if ok:
+                r.undo_button.set_visible(visible_for(r))
+                hits += 1
+        # a heading with nothing under it is noise, so it goes too
+        for head, gentries in sections:
+            any_sec = False
+            for ghead, rws in gentries:
+                any_g = any(r.get_visible() for r in rws) if words else True
+                if ghead:
+                    ghead.set_visible(any_g)
+                if isinstance(rws[0], Gtk.Box) and rws[0] is tpanel:
+                    any_g = not words
+                    rws[0].set_visible(any_g)
+                any_sec = any_sec or any_g
+            head.set_visible(any_sec)
+        nothing.set_visible(bool(words) and hits == 0)
+        sidebar.set_sensitive(not words)
+
+    def by_key_of(row):
+        return by_key[row.search_text.split(" ", 1)[0]]
+
+    search.connect("search-changed", on_search)
+
+    header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+    header.get_style_context().add_class("sheader")
+    header.pack_start(search, True, True, 0)
+
+    sb_scroll = Gtk.ScrolledWindow()
+    sb_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    sb_scroll.add(sidebar)
+    sb_scroll.set_size_request(190, -1)
+
+    body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+    body.pack_start(sb_scroll, False, False, 0)
+    body.pack_start(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL), False, False, 0)
+    body.pack_start(scroll, True, True, 0)
+
+    bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    bar.get_style_context().add_class("sstatus")
+    bar.pack_start(status, True, True, 0)
+
+    outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    outer.pack_start(header, False, False, 0)
+    outer.pack_start(body, True, True, 0)
+    outer.pack_start(bar, False, False, 0)
+    win.add(outer)
+
+    apply_css(Gtk, Gdk, by_key)
+
+    win.connect("destroy", Gtk.main_quit)
+    win.connect("key-press-event", lambda w, e: (
+        Gtk.main_quit() if e.keyval == Gdk.KEY_Escape else None))
+    win.show_all()
+    nothing.set_visible(False)
+    refresh_values()
+    for r in all_rows:
+        r.undo_button.set_visible(by_key_of(r).changed or by_key_of(r).explicit)
+    want = os.environ.get("SEVSETTINGS_PAGE", "")
+    if want:
+        for title in anchors:
+            if title.lower().startswith(want.lower()):
+                i = 0
+                while sidebar.get_row_at_index(i):
+                    row = sidebar.get_row_at_index(i)
+                    if row.get_child().get_text() == title:
+                        sidebar.select_row(row)
+                        break
+                    i += 1
+                break
+    set_status("%d settings · changes are written through sevconf" % len(settings))
+    Gtk.main()
+    return 0
+
+
+def apply_css(Gtk, Gdk, by_key):
+    """The window wears the palette it is editing."""
+    def v(key, fallback):
+        s = by_key.get(key)
+        return s.value if s and s.value else fallback
+
+    css = ("""
+    window { background: #%(bg)s; color: #%(text)s; }
+    .sheader { padding: 10px 14px; background: #%(surface)s;
+               border-bottom: 1px solid #%(line)s; }
+    .ssidebar { background: #%(surface)s; }
+    .ssidebar list, .ssidebar row { background: transparent; }
+    .sitem { padding: 9px 14px; color: #%(muted3)s; }
+    .ssidebar row:selected .sitem { color: #%(bright)s; }
+    .ssidebar row:selected { background: #%(surface2)s;
+                             box-shadow: inset 2px 0 #%(accent)s; }
+    .spanel { padding: 16px 20px; }
+    .ssection { color: #%(bright)s; font-size: 128%%; font-weight: bold;
+                padding: 22px 0 6px 0; }
+    .sgroup { color: #%(gold)s; padding: 14px 0 4px 0; font-weight: bold; }
+    .srow { padding: 7px 0; border-bottom: 1px solid #%(line)s; }
+    .skey { color: #%(muted)s; font-size: 85%%; }
+    .sundo { padding: 0 8px; font-size: 85%%; }
+    .sstatus { padding: 7px 14px; background: #%(surface)s;
+               border-top: 1px solid #%(line)s; color: #%(muted3)s; }
+    .sstatus .bad { color: #%(accent_bright)s; }
+    entry, spinbutton, spinbutton entry, combobox button, button {
+        background-image: none;
+        background-color: #%(surface2)s;
+        color: #%(text)s;
+        border: 1px solid #%(line)s;
+        border-radius: %(radius)spx;
+        padding: 4px 8px;
+        box-shadow: none;
+        text-shadow: none;
+    }
+    entry:focus, spinbutton:focus, spinbutton entry:focus {
+        border-color: #%(accent)s;
+    }
+    button:hover, combobox button:hover { background-color: #%(surface)s;
+                                          color: #%(bright)s; }
+    .sheader entry { min-height: 26px; }
+    selection { background-color: #%(accent)s; color: #%(bright)s; }
+    separator { background-color: #%(line)s; }
+    scrollbar { background: transparent; }
+    scrollbar slider { background: #%(muted2)s; border-radius: 6px;
+                       min-width: 7px; min-height: 7px; }
+    scrollbar slider:hover { background: #%(muted)s; }
+    """ % {
+        "bg": v("look.bg", "121214"),
+        "surface": v("look.surface", "1c1b1f"),
+        "surface2": v("look.surface2", "2a292e"),
+        "line": v("look.line", "1f1e22"),
+        "text": v("look.text", "d8d2c6"),
+        "bright": v("look.text_bright", "e6e1d8"),
+        "muted": v("look.muted", "6f6a62"),
+        "muted3": v("look.muted3", "8a857c"),
+        "accent": v("look.accent", "b5523b"),
+        "accent_bright": v("look.accent_bright", "d06a50"),
+        "gold": v("look.gold", "c9a66b"),
+        "muted2": v("look.muted2", "46444a"),
+        "radius": v("look.radius", "6"),
+    })
+    provider = Gtk.CssProvider()
+    provider.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), provider,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+    if "--dump" in argv:
+        return dump()
+    try:
+        return run_gui()
+    except ImportError:
+        die("python-gobject is not installed — sevsettings --menu still works")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

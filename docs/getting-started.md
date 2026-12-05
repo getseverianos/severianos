@@ -95,6 +95,10 @@ The form is `## section | what it does`; the sections are start, windows,
 layout, workspaces, screen and more. Without a marker the binding is listed
 under "your own bindings".
 
+- **Settings:** Super+Comma opens a window with every setting the system has,
+  grouped and searchable. It is built from the schema, so nothing is missing
+  from it. `sevsettings --menu` is the old quick menu if you prefer the
+  keyboard.
 - **Colours:** `sev theme` lists the themes and `sev theme apply ash` switches
   one. Every generated file changes at once, and `sevconf undo` steps back.
   `sevtheme save mine` keeps your own colours.

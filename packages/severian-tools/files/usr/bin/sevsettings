@@ -1,10 +1,28 @@
 #!/usr/bin/env bash
-# sevsettings — one menu for the everyday settings of SeverianOS.
-# Uses sevmenu for choices and foot for tools that need a terminal.
-# Everything that must survive a restart goes through sevconf, which writes
-#   ~/.config/severian/user.toml
-# and generates the config files from it.
+# sevsettings — the settings of SeverianOS
+#
+#   sevsettings          the window: every setting, generated from the schema
+#   sevsettings --menu   the quick menu: the everyday handful, by keyboard
+#
+# The window reaches all eighty settings because it is built from the schema.
+# This menu reaches the ones you change in passing, and the things that are
+# really other programs (network, Bluetooth, sound, packages). Both write
+# through sevconf, which keeps ~/.config/severian/user.toml and generates the
+# config files from it.
 set -uo pipefail
+
+if [[ ${1:-} == --menu ]]; then
+    shift
+elif [[ ${1:-} == -h || ${1:-} == --help ]]; then
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0
+else
+    # The window, and the menu if it cannot start — a missing python-gobject
+    # should cost you the window, not the settings.
+    if command -v sevsettings-gui >/dev/null 2>&1; then
+        sevsettings-gui "$@" && exit 0
+        printf 'sevsettings: the window did not start, falling back to the menu\n' >&2
+    fi
+fi
 
 SWAYD=${XDG_CONFIG_HOME:-$HOME/.config}/sway/config.d
 SWAYF=$SWAYD/90-sevsettings.conf

@@ -75,6 +75,37 @@ have it through `pacman -Syu`; this is the first medium that carries it.
 - Displays are arranged with `sevdisplay` and remembered per profile; closing
   the laptop lid turns the internal screen off
 
+### A settings window
+
+`sevsettings` was a menu, and a hand-written one: it had fallen to eight of
+the eighty settings the system has, and every new key in the schema made that
+gap wider. There is a window now, and **it is generated from the schema**, so
+it cannot fall behind — a new line there appears in the window by itself, the
+way `sevhelp` reads the keys out of the live Sway config instead of keeping a
+copy of them.
+
+- **All eighty settings**, in nine sections, with the description from the
+  schema as the label and the key underneath it. The type decides the control:
+  a switch for a yes-or-no, a dropdown for a choice, a number field, a colour
+  swatch, a text field
+- **Search reaches all of them at once.** The window is one long list, not a
+  stack of pages — with pages, searching for "swap" could only ever filter the
+  page you happened to be on, and hid the setting you meant
+- **A setting you changed says so** and offers to go back to its default
+- **Themes** are a section of their own, each with its colours beside it
+- **Machine settings ask once.** The window never runs as root; it collects
+  what you changed and asks for the password a single time through pkexec
+- Nothing is written directly. Every change goes through `sevconf`, so a file
+  you edited by hand is still refused and `sevconf undo` still steps back —
+  and when something is refused, the window says so instead of pretending
+- It wears the palette it is editing, and `Escape` closes it
+- `sevsettings --menu` still opens the old menu, which keeps the everyday
+  handful on the keyboard and the things that are really other programs
+- Costs one new package, `python-gobject`. Python itself was already here:
+  reflector, which fetches our mirrors, is a Python program
+- `./build.sh verify` checks Python syntax now as well. It only ever ran
+  `bash -n`, so a broken Python tool would have shipped
+
 ### The text you read all day
 
 The look had never reached the text itself. A listing, a man page and a diff
