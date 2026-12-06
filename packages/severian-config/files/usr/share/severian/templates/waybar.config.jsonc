@@ -11,9 +11,9 @@
   "custom/sev": {
     "exec": "sev waybar",
     "return-type": "json",
-    "interval": 3600,
+    "interval": {{sev.interval}},
     "signal": 8,
-    "on-click": "fuzzel",
+    "on-click": "foot --app-id sev-float -W 76x16 sh -c 'sev; printf \"\\n  press any key\"; read -rsn1'",
     "on-click-right": "sev menu",
     "on-click-middle": "sevsettings"
   },

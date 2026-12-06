@@ -2,6 +2,12 @@
 # severian-session — start Sway with SeverianOS defaults.
 # Used by the greeter (tuigreet) and by the live medium. Logs go to the journal:
 #   journalctl --user -t sway   or   journalctl -t sway
+#
+# It does NOT exec sway. If sway cannot start, this script has to survive in
+# order to say so — and on the live medium an exec'd session that dies hands
+# control back to agetty, which logs in again and tries again, for ever. A
+# black screen that is really a restart loop is the worst way to fail: it
+# looks the same as a broken image, a broken stick and a broken machine.
 
 export XDG_CURRENT_DESKTOP=sway
 export XDG_SESSION_DESKTOP=sway
@@ -22,4 +28,51 @@ if [ -f "$f" ] && grep -q ' # sev:' "$f"; then
     sed -i 's/^\(.*\) # sev:\(.*\)$/# sev:\2\n\1/' "$f"
 fi
 
-exec systemd-cat --identifier=sway sway "$@"
+# What the kernel actually bound a driver to. 0x10de is NVIDIA.
+cards='' nvidia=0 other=0
+for d in "${SEVSESSION_DRM:-/sys/class/drm}"/card[0-9]*; do
+    [ -e "$d/device/vendor" ] || continue
+    v=$(cat "$d/device/vendor" 2>/dev/null)
+    drv=$(basename "$(readlink -f "$d/device/driver" 2>/dev/null)" 2>/dev/null)
+    cards="$cards ${d##*/} (${drv:-no driver})"
+    case $v in
+        0x10de) nvidia=1 ;;
+        *)      other=1 ;;
+    esac
+done
+
+# Say it before starting, so the words are on screen even if sway hangs
+# rather than exits.
+if [ "$nvidia" = 1 ] && [ "$other" = 0 ]; then
+    printf '\n  SeverianOS does not support NVIDIA graphics.\n'
+    printf '  Trying anyway with the open driver; if no picture appears,\n'
+    printf '  the text below will say what to do.\n\n'
+fi
+
+systemd-cat --identifier=sway sway "$@"
+rc=$?
+[ "$rc" -eq 0 ] && exit 0
+
+# ── sway did not start ────────────────────────────────────────────────
+exec 1>&2
+printf '\n  ── the desktop did not start ──────────────────────────────\n\n'
+printf '    graphics   %s\n' "${cards:-none — the kernel bound no display driver}"
+printf '    sway       exited with status %s\n\n' "$rc"
+
+if [ -z "$cards" ]; then
+    printf '  No display device at all. The kernel loaded no driver for the\n'
+    printf '  graphics card, so there is nothing for sway to draw on.\n\n'
+elif [ "$nvidia" = 1 ] && [ "$other" = 0 ]; then
+    printf '  This machine has NVIDIA graphics, which SeverianOS does not\n'
+    printf '  support. Sway and the NVIDIA drivers do not work together well\n'
+    printf '  enough for us to promise it. This is a decision, not a bug.\n\n'
+fi
+
+printf '  Worth trying:\n'
+printf '    WLR_RENDERER=pixman severian-session   software rendering — slow,\n'
+printf '                                           but usually draws a picture\n'
+printf '    journalctl -t sway -b                  the full error\n'
+printf '    sev hw                                 what this machine has\n\n'
+printf '  The system itself is running. Only the desktop did not start,\n'
+printf '  and you are at a shell.\n\n'
+exit "$rc"

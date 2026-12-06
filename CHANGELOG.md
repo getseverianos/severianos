@@ -104,6 +104,72 @@ copy of them.
 - Costs one new package, `python-gobject`. Python itself was already here:
   reflector, which fetches our mirrors, is a Python program
 
+### Sev
+
+`sev` was a command. He is a resident now: the face at the left end of the
+bar, where the ember used to be. The eyes are the ones the terminal face has
+always had, so it is recognisably the same creature — calm `(-  -)`, awake
+`(o  o)`, worried `(°  °)`.
+
+- **He never speaks unasked.** The mood is the message; the words are in the
+  tooltip and in `sev` itself. A system that is quiet everywhere else has no
+  business growing a chatty mascot
+- **He breathes rather than blinks.** A slow change of colour is a stylesheet
+  animation and costs nothing, where changing the face would mean running a
+  script every few seconds. At `sev.mood = lively` he does blink as well,
+  once a minute, and the mood is then cached for a minute so the bar asking
+  every five seconds costs a file read rather than a `df` and a `systemctl`
+- **Click him** and he shows what he sees
+- **A Sev section in the settings**, first in the list: whether he is there
+  at all, how much he moves, and the two numbers that decide when he starts
+  to worry. `sev.ram_warn` and `sev.disk_warn` were hardcoded until now —
+  one of them was the 900 MiB regression alarm that had no business being
+  invisible
+
+### One setting for how fast things move
+
+`look.anim` — off, slow, normal, fast — covers what SeverianOS animates
+itself: the dropdown terminal's slide and Sev's breathing. It does not
+promise window animation, which needs a different compositor and is not
+something we are going to have.
+
+The branching lives in `derive()`, not in the templates: at `off` the
+stylesheet gets `animation: none`, not `animation: … 0ms`.
+
+### A machine that could not start the desktop restarted for ever
+
+Found on an HP Z8 workstation with NVIDIA graphics, the first foreign
+hardware SeverianOS has ever run on. The report was "the last step, where
+the picture loads". It was worse than that:
+
+- `profile.d` ran `exec severian-session`, which ran `exec sway`. When sway
+  failed, the login session ended, agetty logged in again, and it all began
+  again — several times a second, for ever. A black screen that is really a
+  restart loop looks exactly like a broken image, a broken stick and a
+  broken machine, and gives the person nothing to tell them apart
+- Neither script execs any more. When sway cannot start you land at a shell
+  with the reason above it: which display devices the kernel bound a driver
+  to, what sway exited with, and — where the only card is NVIDIA — that this
+  is a decision of ours and not a fault of theirs
+- It also suggests `WLR_RENDERER=pixman severian-session`, which usually
+  draws a picture where the driver path is the problem
+- `severian-session` takes `SEVSESSION_DRM`, so the no-device, NVIDIA-only
+  and mixed-card cases could be tested here against a made-up `/sys` tree
+
+### Two more of the same bug, and a version that lied
+
+- **`upd` stood in the bar with no number** whenever there was nothing to
+  update — the same mistake as the temperature, one module to the left. It
+  is fixed the other way round this time: the label stays in the format
+  string and a class takes the whole module away, so an older stylesheet
+  ignores it instead of showing the word twice. That is the upgrade path
+  0.14.2 did not have
+- **`severian-branding` was still at `pkgrel=2`** while `VERSION` had moved
+  to 0.8.0. The package was rebuilt with the new os-release and kept its old
+  version string, so pacman never offered it: a machine upgraded from the
+  repository went on calling itself SeverianOS 0.1.0 while a fresh install
+  from the same ISO called itself 0.8.0
+
 ### Found by booting the ISO
 
 The first build since November, tried in QEMU, showed two things that never

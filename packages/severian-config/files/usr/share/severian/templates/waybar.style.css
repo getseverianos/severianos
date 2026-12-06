@@ -25,14 +25,24 @@ tooltip {
 }
 tooltip label { color: #{{look.text}}; }
 
-/* ── the ember, left ─────────────────────────── */
+/* ── Sev, left ───────────────────────────────────
+   He breathes rather than blinks: a slow change of colour costs nothing,
+   while changing the face would mean running a script every few seconds.
+   look.anim sets how long one breath takes; at "off" the duration is 0 and
+   GTK simply draws nothing moving. */
+@keyframes sev-breathe {
+  0%   { color: #{{look.accent}}; }
+  50%  { color: #{{look.accent_bright}}; }
+  100% { color: #{{look.accent}}; }
+}
 #custom-sev {
   padding: 0 {{bar.pad}}px 0 {{look.pad}}px;
   color: #{{look.accent}};
+  animation: {{look.anim_css}};
 }
-#custom-sev.awake   { color: #{{look.gold}}; }
-#custom-sev.worried { color: #{{look.accent_bright}}; }
-#custom-sev:hover   { color: #{{look.text_bright}}; background: #{{look.surface}}; }
+#custom-sev.awake   { color: #{{look.gold}}; animation: none; }
+#custom-sev.worried { color: #{{look.accent_bright}}; animation: none; }
+#custom-sev:hover   { color: #{{look.text_bright}}; background: #{{look.surface}}; animation: none; }
 
 /* ── workspaces ──────────────────────────────── */
 #workspaces button {
@@ -77,6 +87,10 @@ tooltip label { color: #{{look.text}}; }
 
 /* Colour is for things that want attention, and nothing else wears it. */
 #custom-updates { color: #{{look.gold}}; }
+/* Nothing to update: the whole module goes, label and all. A module that
+   permanently reads "upd" with no number is noise, and it is the same
+   mistake the temperature made. */
+#custom-updates.none { opacity: 0; padding: 0; margin: 0; font-size: 0; }
 #language { color: #{{look.muted3}}; }
 #cpu.warning, #memory.warning, #battery.warning { color: #{{look.gold}}; }
 #cpu.critical, #memory.critical, #custom-temp.critical, #battery.critical {

@@ -31,6 +31,7 @@ look.menu_font_size| int    | 11 | user | size in the app launcher
 look.bar_font_size | int    | 12 | user | size in the bar, in pixels
 look.gaps          | int    | 6  | user | gap between windows
 look.gaps_outer    | int    | 0  | user | gap to the screen edge
+look.anim          | enum:off,slow,normal,fast | normal | user | speed of what SeverianOS animates itself
 look.smart_borders | enum:off,on,no_gaps | on  | user | hide the border when a window is alone
 look.smart_gaps    | enum:off,on,inverse_outer | off | user | drop the gaps when a window is alone
 look.border        | int    | 2  | user | window border width
@@ -60,6 +61,15 @@ look.font_serif    | string | DejaVu Serif | user | the serif font
 look.font_antialias| bool   | true | user | smooth the edges of glyphs
 look.font_hinting  | enum:none,slight,medium,full | slight | user | how far glyphs are snapped to the pixel grid
 look.font_rgba     | enum:rgb,bgr,vrgb,vbgr,none  | rgb    | user | subpixel order of the panel; none turns subpixel rendering off
+
+# ── Sev ───────────────────────────────────────
+# Sev is the face at the left end of the bar: the one place that knows how
+# the whole system is doing. He never speaks unasked — the mood is the
+# message, the words are in the tooltip and in `sev`.
+sev.face           | bool | true | user | show Sev at the left end of the bar
+sev.mood           | enum:still,subtle,lively | subtle | user | how much Sev moves
+sev.ram_warn       | int  | 900  | user | MiB of memory before Sev looks worried
+sev.disk_warn      | int  | 90   | user | percent of the disk full before Sev looks worried
 
 # ── Input ─────────────────────────────────────
 # The keyboard layout stays with sevkeyboard, which writes its own file in

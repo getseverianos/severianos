@@ -1,7 +1,7 @@
 # Maintainer: SeverianOS <https://github.com/getseverianos>
 pkgname=severian-branding
 pkgver=0.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc='SeverianOS identity: os-release, logo, wallpaper'
 arch=('any')
 url='https://github.com/getseverianos'

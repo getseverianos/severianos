@@ -122,6 +122,23 @@ derive() {
                 print "tune.dirty_background_bytes\t" V["tune.dirty_background_mb"] * 1048576
             if ("tune.writeback_sec" in V)
                 print "tune.writeback_cs\t" V["tune.writeback_sec"] * 100
+            if ("look.anim" in V) {
+                # SeverianOS animates what it draws itself: the dropdown
+                # terminal and Sev. Window animation is not possible without
+                # a different compositor, so this promises only what it can.
+                dur["off"] = "0";    frm["off"] = "1";  dly["off"] = "0"
+                dur["slow"] = "4200"; frm["slow"] = "22"; dly["slow"] = "0.014"
+                dur["normal"] = "2600"; frm["normal"] = "14"; dly["normal"] = "0.008"
+                dur["fast"] = "1500"; frm["fast"] = "8";  dly["fast"] = "0.004"
+                a = V["look.anim"]
+                print "look.anim_dur\t"    dur[a]
+                print "look.anim_css\t" (a == "off" ? "none" \
+                      : "sev-breathe " dur[a] "ms ease-in-out infinite")
+                print "look.anim_frames\t" frm[a]
+                print "look.anim_delay\t"  dly[a]
+            }
+            if ("sev.mood" in V)
+                print "sev.interval\t" (V["sev.mood"] == "lively" ? "5" : "3600")
             if ("notify.timeout_sec" in V)
                 print "notify.timeout_ms\t" V["notify.timeout_sec"] * 1000
             if ("input.mouse_speed" in V) {

@@ -23,8 +23,16 @@ tmuxconf=/usr/share/severian/tmux.conf
 
 anim=1
 height_pct=${SEVDROP_HEIGHT:-45}
-frames=${SEVDROP_FRAMES:-14}
-delay=${SEVDROP_DELAY:-0.008}
+# look.anim decides the speed; the environment still wins, for testing.
+anim_frames=14 anim_delay=0.008
+f=${XDG_CONFIG_HOME:-$HOME/.config}/sev/sev.conf
+if [[ -r $f ]]; then
+    while IFS='=' read -r k v; do
+        case $k in anim_frames) anim_frames=$v ;; anim_delay) anim_delay=$v ;; esac
+    done < "$f"
+fi
+frames=${SEVDROP_FRAMES:-$anim_frames}
+delay=${SEVDROP_DELAY:-$anim_delay}
 
 while (( $# )); do
     case $1 in

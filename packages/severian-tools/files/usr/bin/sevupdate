@@ -15,7 +15,13 @@ if [[ ${1:-} == --count ]]; then
         # every other label, so they can all be muted in one place
         printf '{"text":"%s","tooltip":"%s updates available – click to install","class":"pending"}\n' "$n" "$n"
     else
-        printf '{"text":""}\n'
+        # Empty text is not enough: the "upd" label lives in the Waybar
+        # format string, and a format string is drawn whether or not the
+        # value is empty — which is how the bar came to read "temp" with no
+        # number for anyone without a sensor. The class lets the stylesheet
+        # take the whole module away, and an older stylesheet simply ignores
+        # it instead of showing a label twice.
+        printf '{"text":"","class":"none"}\n'
     fi
     exit 0
 fi

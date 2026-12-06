@@ -15,6 +15,7 @@ fontconfig.xml       | ~/.config/fontconfig/fonts.conf          | user   | none
 zathurarc            | ~/.config/zathura/zathurarc              | user   | none
 gtk3.ini             | ~/.config/gtk-3.0/settings.ini           | user   | none
 gtk4.ini             | ~/.config/gtk-4.0/settings.ini           | user   | none
+sev.conf             | ~/.config/sev/sev.conf                   | user   | waybar
 idle.conf            | ~/.config/sev/idle.conf                  | user   | idle
 night.conf           | ~/.config/sev/night.conf                 | user   | night
 logind-lid.conf      | /etc/systemd/logind.conf.d/50-severian.conf | system | logind

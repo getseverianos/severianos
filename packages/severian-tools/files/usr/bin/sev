@@ -7,7 +7,23 @@ CONF=${XDG_CONFIG_HOME:-$HOME/.config}/sev/settings
 # Not a promise, a regression alarm: the measured baseline on a T440p runs
 # 570-700 MiB, so warning at 572 would fire on a healthy system and teach
 # people to ignore warnings. Raise it only with a sevbench number in hand.
-RAM_WARN_MIB=900
+# These come from the schema through ~/.config/sev/sev.conf. The numbers are
+# regression alarms, not promises: the measured baseline on a T440p runs
+# 570-700 MiB, so warning at 572 would fire on a healthy system and teach
+# people to ignore warnings.
+SEVCONF_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/sev/sev.conf
+RAM_WARN_MIB=900 DISK_WARN=90 FACE=true SEVMOOD=subtle
+if [[ -r $SEVCONF_FILE ]]; then
+    while IFS='=' read -r k v; do
+        case $k in
+            ram_warn)  [[ $v =~ ^[0-9]+$ ]] && RAM_WARN_MIB=$v ;;
+            disk_warn) [[ $v =~ ^[0-9]+$ ]] && DISK_WARN=$v ;;
+            face)      FACE=$v ;;
+            mood)      SEVMOOD=$v ;;
+        esac
+    done < "$SEVCONF_FILE"
+fi
+
 MASCOT=1
 if [[ -f $CONF ]] && grep -qx 'mascot=off' "$CONF"; then MASCOT=0; fi
 
@@ -43,7 +59,7 @@ mood() {
     MSG=()
     MOOD=calm
     if ((failed > 0)); then MOOD=worried; MSG+=("$failed failed service(s) - sev doctor"); fi
-    if ((use >= 90)); then MOOD=worried; MSG+=("disk ${use}% full - sev clean"); fi
+    if ((use >= DISK_WARN)); then MOOD=worried; MSG+=("disk ${use}% full - sev clean"); fi
     if [[ -e /var/lib/pacman/db.lck ]] && ! pgrep -x pacman >/dev/null; then
         MOOD=worried; MSG+=("stale pacman lock - sev fix")
     fi
@@ -85,12 +101,46 @@ status() {
 }
 
 # --- waybar --------------------------------------------------------------
+# One line, because the bar is one line. The eyes are the same ones the
+# terminal face uses, so it is recognisably the same creature.
+bar_face() {
+    case $1 in
+        calm)    printf '(-  -)' ;;
+        awake)   printf '(o  o)' ;;
+        worried) printf '(°  °)' ;;
+        happy)   printf '(^  ^)' ;;
+        sleepy)  printf '(u  u)' ;;
+        blink)   printf '(—  —)' ;;
+        *)       printf '(o  o)' ;;
+    esac
+}
+
+# Sev is asked every five seconds when he is lively, and working out the
+# mood costs a df, a free and a systemctl. So the answer is kept for a
+# minute; only the blink is decided fresh.
+cached_mood() {
+    local c=${XDG_RUNTIME_DIR:-/tmp}/sev.mood age=999
+    [[ -f $c ]] && age=$(( $(date +%s) - $(stat -c %Y "$c" 2>/dev/null || echo 0) ))
+    if (( age < 60 )); then
+        { read -r MOOD; mapfile -t MSG; } < "$c"
+        [[ -n ${MOOD:-} ]] && return 0
+    fi
+    mood
+    { printf '%s\n' "$MOOD"; printf '%s\n' "${MSG[@]}"; } > "$c" 2>/dev/null || true
+}
 json_escape() { local s=$1; s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; printf '%s' "$s"; }
 waybar_json() {
-    mood
-    local tip
-    tip=$(printf '%s\n' "${MSG[@]}" "" "right click: menu · middle: settings")
-    printf '{"text":"●","class":"%s","tooltip":"%s"}\n' "$MOOD" "$(json_escape "$tip")"
+    # A setting that is off means the module disappears, not a label with
+    # nothing under it.
+    if [[ $FACE != true ]]; then printf '{"text":""}\n'; return; fi
+    cached_mood
+    local shown=$MOOD tip
+    # A blink is two seconds of closed eyes once a minute, and only when he
+    # is lively — anything more often reads as a twitch.
+    if [[ $SEVMOOD == lively ]] && (( $(date +%s) % 60 < 2 )); then shown=blink; fi
+    tip=$(printf '%s\n' "${MSG[@]}" "" "left click: what Sev sees · right: menu · middle: settings")
+    printf '{"text":"%s","class":"%s","tooltip":"%s"}\n' \
+        "$(bar_face "$shown")" "$MOOD" "$(json_escape "$tip")"
 }
 
 # --- doctor --------------------------------------------------------------

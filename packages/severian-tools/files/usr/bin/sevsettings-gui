@@ -36,6 +36,7 @@ SYS_TOML = os.environ.get("SEVCONF_SYSFILE", "/etc/severian/system.toml")
 # schema has but this list does not still appears, at the end, under its own
 # name — so a new area cannot fall out of the window either.
 AREAS = [
+    ("sev", "Sev"),
     ("look", "Appearance"),
     ("bar", "Bar"),
     ("input", "Input"),
