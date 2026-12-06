@@ -2,11 +2,10 @@
 
 **A quiet Sway desktop, based on Arch Linux.**
 
-SeverianOS is a minimal, deliberate tiling system. It boots into a finished
-Sway desktop with one consistent look — *Fuligin*, a near-black palette with a
-single ember accent — from the boot menu to the shell prompt. It aims to run
-well on as many machines as possible, from a ten-year-old desktop to a current
-laptop.
+SeverianOS boots into a finished Sway desktop. One palette, *Fuligin*, runs
+from the boot menu through the login screen and the desktop to the shell
+prompt: near-black with a single ember accent. Nothing in it needs AVX2, so a
+ten-year-old desktop runs the same system a current laptop does.
 
 It is small on purpose:
 
@@ -25,8 +24,8 @@ measures them on your own machine the same way every time, so you can check.
   <img src="docs/screenshots/settings-themes.png" width="49%" alt="The settings window showing four themes and the screen arrangement">
 </p>
 
-<p align="center"><em>Every setting in one window, searchable — and the window is
-generated from the schema, so it cannot fall behind what the system can do.</em></p>
+<p align="center"><em>Every setting in one window, searchable. Screens are
+arranged by dragging them.</em></p>
 
 Website: <https://getseverianos.github.io/severianos/>
 
@@ -35,25 +34,26 @@ Website: <https://getseverianos.github.io/severianos/>
 
 ## What you get
 
-- **Sway** with Waybar, foot, fuzzel, mako, swaylock, swayidle — preconfigured
-- **It is finished where it counts:** thumbnails in the file manager, "extract
-  here" on an archive, emoji that are emoji, PDFs in zathura rather than a
-  browser, and a text file that opens when you click it
-- **Fuligin** theme across boot menu, console, login, desktop, GTK apps and terminal
-- **sevbrowser** — Firefox with telemetry, studies, Pocket and sponsored content
+- **Sway**, preconfigured, with Waybar, foot, fuzzel, mako, swaylock and swayidle
+- Thumbnails in the file manager, "extract here" on an archive, emoji that are
+  emoji, PDFs in zathura rather than a browser, and a text file that opens when
+  you click it
+- **sevbrowser**, Firefox with telemetry, studies, Pocket and sponsored content
   switched off, a local start page and lean defaults (check: `about:policies`)
 - **greetd + tuigreet** login, **PipeWire** audio, **NetworkManager** (iwd),
   **Bluetooth**, **power profiles**
 - **zram** swap and **systemd-oomd**, so low-memory machines stay responsive
-- **One place for settings:** two TOML files hold what you chose, everything
-  else is generated from them — and a file you edited by hand is never
+- **Settings** live in two TOML files, and every config file is generated
+  from them against one schema. A file you edited by hand is never
   overwritten behind your back
-- **A settings window that cannot rot:** it is built from the same schema the
-  files are generated from, so a new setting appears in it without anyone
-  adding it. Screens are arranged by dragging them; colours, fonts, gaps,
-  notifications, idle, power and kernel tuning are all in there
-- **Four themes** that change every surface at once — bar, menus, terminal,
-  GTK apps and the text console — because the colours come from one place
+- **A settings window** built from that same schema, so a new setting appears
+  in it without anyone adding it. Colours, fonts, gaps, notifications, idle,
+  power, kernel tuning and the screen layout are all in there
+- **Four themes.** Switching one repaints the bar, menus, terminal, GTK apps
+  and the text console at once, because the colours come from one place
+- **Sev**, the face at the left end of the bar. He changes expression when a
+  service fails, the disk fills or updates are waiting, and says nothing
+  otherwise
 - **Snapshots before every update** on btrfs, and one command back if an
   update goes wrong
 - **systemd-boot** on UEFI, GRUB on legacy BIOS, optional full-disk encryption
@@ -66,7 +66,7 @@ Website: <https://getseverianos.github.io/severianos/>
   | `sevinstall`  | the installer (ext4 or btrfs, optional encryption)     |
   | `sevupdate`   | update the system, with a snapshot first on btrfs      |
   | `sevconf`     | every setting: `list`, `get`, `set`, `diff`, `undo`    |
-  | `sevsettings` | all 90 settings in a window (Super+Comma)              |
+  | `sevsettings` | every setting in a window (Super+Comma)                |
   | `sevtheme`    | switch, save and restore colour themes                 |
   | `sevwin`      | switch windows across workspaces (Alt+Tab)             |
   | `sevconfig`   | compare your configs with the defaults, restore them   |
@@ -93,7 +93,7 @@ Website: <https://getseverianos.github.io/severianos/>
 
 ## Hardware
 
-- **CPU:** any x86-64 (baseline v1 — no AVX2 needed)
+- **CPU:** any x86-64 (baseline v1, no AVX2 needed)
 - **Graphics:** AMD and Intel via Mesa. **Nvidia is not supported.**
 - **Firmware:** UEFI recommended (Secure Boot off), legacy BIOS works
 - **Memory:** 4 GB recommended · **Disk:** 12 GB minimum, 20 GB+ recommended
@@ -105,7 +105,7 @@ Website: <https://getseverianos.github.io/severianos/>
 > The image on the releases page is still **0.1.0**. Everything described
 > above is in the SeverianOS repository already and reaches an installed
 > system with the first `sevupdate`. The 0.8.0 image that carries all of it
-> is being prepared — see [CHANGELOG.md](CHANGELOG.md).
+> is being prepared; see [CHANGELOG.md](CHANGELOG.md).
 
 1. Download the ISO from the releases page and check it
    (`sha256sum -c severianos-*.iso.sha256`).
