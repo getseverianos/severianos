@@ -18,7 +18,15 @@ It is small on purpose:
 Every new feature has to justify its weight against these numbers. `sevbench`
 measures them on your own machine the same way every time, so you can check.
 
-<!-- screenshots: docs/screenshots/desktop.png, docs/screenshots/apps.png -->
+![The bar: labels in a quiet colour, values in the bright one, three groups separated by space alone](docs/screenshots/bar.png)
+
+<p align="center">
+  <img src="docs/screenshots/settings-search.png" width="49%" alt="The settings window with a search for 'swap', showing two kernel tuning settings">
+  <img src="docs/screenshots/settings-themes.png" width="49%" alt="The settings window showing four themes and the screen arrangement">
+</p>
+
+<p align="center"><em>Every setting in one window, searchable — and the window is
+generated from the schema, so it cannot fall behind what the system can do.</em></p>
 
 Website: <https://getseverianos.github.io/severianos/>
 
@@ -40,6 +48,12 @@ Website: <https://getseverianos.github.io/severianos/>
 - **One place for settings:** two TOML files hold what you chose, everything
   else is generated from them — and a file you edited by hand is never
   overwritten behind your back
+- **A settings window that cannot rot:** it is built from the same schema the
+  files are generated from, so a new setting appears in it without anyone
+  adding it. Screens are arranged by dragging them; colours, fonts, gaps,
+  notifications, idle, power and kernel tuning are all in there
+- **Four themes** that change every surface at once — bar, menus, terminal,
+  GTK apps and the text console — because the colours come from one place
 - **Snapshots before every update** on btrfs, and one command back if an
   update goes wrong
 - **systemd-boot** on UEFI, GRUB on legacy BIOS, optional full-disk encryption
@@ -52,7 +66,9 @@ Website: <https://getseverianos.github.io/severianos/>
   | `sevinstall`  | the installer (ext4 or btrfs, optional encryption)     |
   | `sevupdate`   | update the system, with a snapshot first on btrfs      |
   | `sevconf`     | every setting: `list`, `get`, `set`, `diff`, `undo`    |
-  | `sevsettings` | the same from a menu (Super+Comma)                     |
+  | `sevsettings` | all 90 settings in a window (Super+Comma)              |
+  | `sevtheme`    | switch, save and restore colour themes                 |
+  | `sevwin`      | switch windows across workspaces (Alt+Tab)             |
   | `sevconfig`   | compare your configs with the defaults, restore them   |
   | `sevsnap`     | snapshots on btrfs; `sev rollback` goes back           |
   | `sevpkg`      | search, install and remove packages (Super+Shift+A)    |
