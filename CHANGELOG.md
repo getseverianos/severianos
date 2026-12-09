@@ -84,7 +84,7 @@ it cannot fall behind — a new line there appears in the window by itself, the
 way `sevhelp` reads the keys out of the live Sway config instead of keeping a
 copy of them.
 
-- **Every setting**, ninety of them, in eleven sections, with the description from the
+- **Every setting**, in eleven sections, with the description from the
   schema as the label and the key underneath it. The type decides the control:
   a switch for a yes-or-no, a dropdown for a choice, a number field, a colour
   swatch, a text field
@@ -472,8 +472,7 @@ nothing teaches people the system is unfinished, and five of them were open.
   system
 - `sevbench --save` records whether a run was a baseline at all — long enough
   after login, nothing heavy running — so a figure cannot be mistaken for one
-  later. `scripts/release-check.sh` turns three such runs plus the hardware
-  and log checks into one block
+  later.
 - `build.sh release` checks that every file arrived on GitHub
 
 ## 0.1.0 — 2026-11-09
