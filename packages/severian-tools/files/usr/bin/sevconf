@@ -137,6 +137,10 @@ derive() {
                 print "look.anim_frames\t" frm[a]
                 print "look.anim_delay\t"  dly[a]
             }
+            if ("sev.size" in V) {
+                px["small"] = "11"; px["normal"] = "14"; px["large"] = "19"
+                print "sev.size_px\t" px[V["sev.size"]]
+            }
             if ("sev.mood" in V)
                 print "sev.interval\t" (V["sev.mood"] == "lively" ? "5" : "3600")
             if ("notify.timeout_sec" in V)

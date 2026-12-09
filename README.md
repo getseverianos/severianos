@@ -53,7 +53,8 @@ Website: <https://getseverianos.github.io/severianos/>
   and the text console at once, because the colours come from one place
 - **Sev**, the face at the left end of the bar. He changes expression when a
   service fails, the disk fills or updates are waiting, and says nothing
-  otherwise
+  otherwise. Click him and he gets big: what he sees, and the handful of
+  things he can do about it
 - **Snapshots before every update** on btrfs, and one command back if an
   update goes wrong
 - **systemd-boot** on UEFI, GRUB on legacy BIOS, optional full-disk encryption
@@ -62,7 +63,8 @@ Website: <https://getseverianos.github.io/severianos/>
 
   | tool          | does                                                   |
   |---------------|--------------------------------------------------------|
-  | `sev`         | how the system is doing, as an ember in the bar        |
+  | `sev`         | how the system is doing, in a terminal                 |
+  | `sevface`     | Sev, large, with what he sees and what he can do       |
   | `sevinstall`  | the installer (ext4 or btrfs, optional encryption)     |
   | `sevupdate`   | update the system, with a snapshot first on btrfs      |
   | `sevconf`     | every setting: `list`, `get`, `set`, `diff`, `undo`    |

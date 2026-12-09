@@ -37,6 +37,7 @@ tooltip label { color: #d8d2c6; }
 }
 #custom-sev {
   padding: 0 10px 0 10px;
+  font-size: 14px;
   color: #b5523b;
   animation: sev-breathe 2600ms ease-in-out infinite;
 }

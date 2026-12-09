@@ -37,6 +37,7 @@ tooltip label { color: #{{look.text}}; }
 }
 #custom-sev {
   padding: 0 {{bar.pad}}px 0 {{look.pad}}px;
+  font-size: {{sev.size_px}}px;
   color: #{{look.accent}};
   animation: {{look.anim_css}};
 }

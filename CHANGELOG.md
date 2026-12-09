@@ -104,6 +104,29 @@ copy of them.
 - Costs one new package, `python-gobject`. Python itself was already here:
   reflector, which fetches our mirrors, is a Python program
 
+### Sev, at a size where the eyes read as eyes
+
+Clicking the face in the bar used to open a terminal with `sev` in it. It
+opens Sev now.
+
+- **The same drawing, larger.** Not a second, bigger Sev: the four lines in
+  the window are byte for byte the ones `sev` prints in a terminal, at 30px
+  instead of the bar's 14. Inventing a grander version would have given
+  SeverianOS two of him
+- **He reacts to where you point.** Over *Update* he is awake, over *Go back*
+  he is worried, over *Colours* he is pleased. That is the whole of his
+  conversation, and it is the reason the window reads as a creature and not
+  as a dialog
+- **Click him and he blinks back.** The only thing he does that is not about
+  the system
+- **What he sees is also what you can do about it:** update, snapshot, go
+  back, look me over, settings, colours. An action whose program is missing
+  is left out rather than offered and then failing
+- `sev.size` makes him bigger in the bar as well. At `large` he wants
+  `bar.height` of about 30; the setting says so rather than clipping quietly
+- `sevsettings --page NAME` opens on a section. It existed as an environment
+  variable for testing; a button needs a real argument
+
 ### Sev
 
 `sev` was a command. He is a resident now: the face at the left end of the

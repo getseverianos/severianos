@@ -68,6 +68,7 @@ look.font_rgba     | enum:rgb,bgr,vrgb,vbgr,none  | rgb    | user | subpixel ord
 # message, the words are in the tooltip and in `sev`.
 sev.face           | bool | true | user | show Sev at the left end of the bar
 sev.mood           | enum:still,subtle,lively | subtle | user | how much Sev moves
+sev.size           | enum:small,normal,large | normal | user | how big Sev is in the bar; large wants bar.height 30 or more
 sev.ram_warn       | int  | 900  | user | MiB of memory before Sev looks worried
 sev.disk_warn      | int  | 90   | user | percent of the disk full before Sev looks worried
 

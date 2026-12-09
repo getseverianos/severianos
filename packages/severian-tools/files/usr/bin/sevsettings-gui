@@ -1190,7 +1190,7 @@ def run_gui():
     refresh_values()
     for r in all_rows:
         r.undo_button.set_visible(by_key_of(r).changed or by_key_of(r).explicit)
-    want = os.environ.get("SEVSETTINGS_PAGE", "")
+    want = PAGE[0] or os.environ.get("SEVSETTINGS_PAGE", "")
     if want:
         for title in anchors:
             if title.lower().startswith(want.lower()):
@@ -1283,10 +1283,17 @@ def apply_css(Gtk, Gdk, by_key):
         Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
+PAGE = [""]
+
+
 def main(argv):
     if "--help" in argv or "-h" in argv:
         print(__doc__.strip())
         return 0
+    if "--page" in argv:
+        i = argv.index("--page")
+        if i + 1 < len(argv):
+            PAGE[0] = argv[i + 1]
     if "--dump" in argv:
         return dump()
     try:

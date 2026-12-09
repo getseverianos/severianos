@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""sevface — Sev, large enough to talk to.
+
+The bar holds the small face; this is the same creature at a size where the
+eyes read as eyes. The drawing is byte for byte the one `sev` prints in a
+terminal, only larger: inventing a second, bigger version would have given
+SeverianOS two Sevs.
+
+He answers rather than announces. The window opens when you click him, shows
+what he sees, and offers the things he can do about it. Pointing at one of
+those changes his expression — that is the whole of his conversation.
+
+    sevface            open the window
+    sevface --dump     what the window would show, as text (for testing)
+
+Paths are overridable for testing: SEVFACE_SEV, SEVFACE_SETTINGS.
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+SEV = os.environ.get("SEVFACE_SEV", "sev")
+SETTINGS = os.environ.get("SEVFACE_SETTINGS", "sevsettings")
+
+# The same four lines `sev` draws. Only the eyes move.
+BODY = ("     .\n"
+        "   .({eyes})\n"
+        "    (____)")
+HORIZON = "  ‾‾‾‾‾‾‾‾‾‾"
+
+EYES = {
+    "calm": "-  -",
+    "awake": "o  o",
+    "worried": "°  °",
+    "happy": "^  ^",
+    "sleepy": "u  u",
+    "blink": "—  —",
+}
+
+# What he can be asked to do. The fourth field is the expression he wears
+# while the pointer is on it: he is interested in an update, wary of a
+# rollback, and pleased to be asked about colours.
+ACTIONS = [
+    ("Update", "install what is waiting, after a snapshot",
+     ["foot", "--app-id", "sevupdate", "sevupdate"], "awake"),
+    ("Snapshot", "take one now, without updating",
+     ["foot", "--app-id", "sev-float", "-W", "80x20", "sh", "-c",
+      "sevsnap create; printf '\\n  press any key'; read -rsn1"], "calm"),
+    ("Go back", "return to the snapshot before the last update",
+     ["foot", "--app-id", "sev-float", "-W", "90x24", "sh", "-c",
+      "sev rollback; printf '\\n  press any key'; read -rsn1"], "worried"),
+    ("Look me over", "check the system and report what is wrong",
+     ["foot", "--app-id", "sev-float", "-W", "96x30", "sh", "-c",
+      "sev doctor; printf '\\n  press any key'; read -rsn1"], "awake"),
+    ("Settings", "everything there is to change", [SETTINGS], "calm"),
+    ("Colours", "switch the theme", [SETTINGS, "--page", "Themes"], "happy"),
+]
+
+
+def state():
+    """Mood and the lines he would say, from `sev waybar`.
+
+    That output is JSON we write ourselves. The pretty output of `sev` is
+    for people and is never parsed here — the lesson that cost us `fuligin`
+    once already.
+    """
+    try:
+        out = subprocess.run([SEV, "waybar"], capture_output=True,
+                             text=True, timeout=20).stdout.strip()
+        d = json.loads(out or "{}")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return "worried", ["Sev could not be asked how he is."], ""
+    mood = d.get("class") or "calm"
+    tip = (d.get("tooltip") or "").split("\n")
+    lines = [l.strip() for l in tip if l.strip()]
+    # The last line of the tooltip explains the mouse buttons; in here the
+    # buttons are on screen, so it is noise.
+    lines = [l for l in lines if "click" not in l]
+    foot = ""
+    for l in list(lines):
+        if l.startswith("up ") and "·" in l:
+            foot = l
+            lines.remove(l)
+    return mood, lines or ["all quiet."], foot
+
+
+def dump():
+    mood, lines, foot = state()
+    print("mood: %s" % mood)
+    print(BODY.format(eyes=EYES.get(mood, EYES["calm"])))
+    print(HORIZON)
+    for l in lines:
+        print("  %s" % l)
+    if foot:
+        print("  %s" % foot)
+    print("actions: %s" % ", ".join(a[0] for a in ACTIONS))
+    missing = [a[0] for a in ACTIONS if not shutil.which(a[2][0])]
+    print("not available here: %s" % (", ".join(missing) or "none"))
+    return 0
+
+
+def values():
+    """The palette in force, so Sev is the colour the rest of the system is."""
+    out = {}
+    try:
+        r = subprocess.run(["sevconf", "export"], capture_output=True,
+                           text=True, timeout=20).stdout
+        for line in r.splitlines():
+            k, _, v = line.partition("=")
+            out[k.strip()] = v.strip().strip('"')
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return out
+
+
+def run_gui():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, Gdk, Pango
+
+    v = values()
+
+    def c(key, fallback):
+        return v.get(key) or fallback
+
+    pal = {
+        "bg": c("look.bg", "121214"),
+        "surface": c("look.surface", "1c1b1f"),
+        "line": c("look.line", "1f1e22"),
+        "text": c("look.text", "d8d2c6"),
+        "bright": c("look.text_bright", "e6e1d8"),
+        "muted": c("look.muted", "6f6a62"),
+        "accent": c("look.accent", "b5523b"),
+        "gold": c("look.gold", "c9a66b"),
+        "radius": c("look.radius", "6"),
+        "font": c("look.font_mono", c("look.font", "monospace")),
+    }
+
+    css = """
+    window, .root { background-color: #%(bg)s; color: #%(text)s; }
+    .face { font-family: "%(font)s", monospace; font-size: 30px;
+            color: #%(accent)s; }
+    .horizon { font-family: "%(font)s", monospace; font-size: 30px;
+               color: #%(gold)s; }
+    .says { color: #%(bright)s; font-size: 110%%; }
+    .line { color: #%(text)s; }
+    .foot { color: #%(muted)s; font-size: 88%%; }
+    .act { background: transparent; border: 1px solid #%(line)s;
+           border-radius: %(radius)spx; padding: 8px 12px; color: #%(text)s; }
+    .act:hover { background: #%(surface)s; color: #%(bright)s;
+                 border-color: #%(accent)s; }
+    .actdesc { color: #%(muted)s; font-size: 86%%; }
+    separator { background-color: #%(line)s; }
+    """ % pal
+    prov = Gtk.CssProvider()
+    prov.load_from_data(css.encode())
+    Gtk.StyleContext.add_provider_for_screen(
+        Gdk.Screen.get_default(), prov,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+    mood, lines, foot = state()
+
+    win = Gtk.Window(title="Sev")
+    win.set_default_size(560, 480)
+    root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+    root.get_style_context().add_class("root")
+    root.set_border_width(22)
+    win.add(root)
+
+    # ── the face ───────────────────────────────────────────────────────
+    face = Gtk.Label(justify=Gtk.Justification.LEFT, xalign=0.0)
+    face.get_style_context().add_class("face")
+    horizon = Gtk.Label(label=HORIZON, xalign=0.0)
+    horizon.get_style_context().add_class("horizon")
+
+    def wear(name):
+        face.set_text(BODY.format(eyes=EYES.get(name, EYES["calm"])))
+
+    wear(mood)
+
+    # Clicking him makes him blink back. It is the only thing he does that
+    # is not about the system, and it is the reason the window feels like a
+    # creature rather than a dialog.
+    tap = Gtk.EventBox()
+    tap.add(face)
+    tap.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+    blinking = [False]
+
+    def unblink():
+        blinking[0] = False
+        wear(mood)
+        return False
+
+    def on_tap(_w, _e):
+        if blinking[0]:
+            return True
+        blinking[0] = True
+        wear("blink")
+        from gi.repository import GLib
+        GLib.timeout_add(260, unblink)
+        return True
+
+    tap.connect("button-press-event", on_tap)
+    root.pack_start(tap, False, False, 0)
+    root.pack_start(horizon, False, False, 0)
+
+    says = Gtk.Label(label=lines[0], xalign=0.0)
+    says.set_line_wrap(True)
+    says.get_style_context().add_class("says")
+    says.set_margin_top(14)
+    root.pack_start(says, False, False, 0)
+
+    for l in lines[1:]:
+        row = Gtk.Label(label=l, xalign=0.0)
+        row.set_line_wrap(True)
+        row.get_style_context().add_class("line")
+        root.pack_start(row, False, False, 0)
+
+    if foot:
+        f = Gtk.Label(label=foot, xalign=0.0)
+        f.get_style_context().add_class("foot")
+        f.set_margin_top(6)
+        root.pack_start(f, False, False, 0)
+
+    sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+    sep.set_margin_top(18)
+    sep.set_margin_bottom(14)
+    root.pack_start(sep, False, False, 0)
+
+    # ── what he can be asked ───────────────────────────────────────────
+    grid = Gtk.FlowBox()
+    grid.set_selection_mode(Gtk.SelectionMode.NONE)
+    grid.set_max_children_per_line(2)
+    grid.set_min_children_per_line(2)
+    grid.set_row_spacing(8)
+    grid.set_column_spacing(8)
+    grid.set_homogeneous(True)
+    grid.set_valign(Gtk.Align.START)
+    root.pack_start(grid, False, False, 0)
+
+    for name, desc, cmd, look in ACTIONS:
+        if not shutil.which(cmd[0]):
+            continue
+        b = Gtk.Button()
+        b.get_style_context().add_class("act")
+        b.set_valign(Gtk.Align.START)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        t = Gtk.Label(label=name, xalign=0.0)
+        d = Gtk.Label(label=desc, xalign=0.0)
+        d.set_line_wrap(True)
+        d.set_max_width_chars(28)
+        d.get_style_context().add_class("actdesc")
+        box.pack_start(t, False, False, 0)
+        box.pack_start(d, False, False, 0)
+        b.add(box)
+
+        def enter(_w, _e, m=look):
+            if not blinking[0]:
+                wear(m)
+            return False
+
+        def leave(_w, _e):
+            if not blinking[0]:
+                wear(mood)
+            return False
+
+        def clicked(_w, c=cmd):
+            try:
+                subprocess.Popen(c, start_new_session=True)
+            except OSError:
+                pass
+            win.close()
+
+        b.connect("enter-notify-event", enter)
+        b.connect("leave-notify-event", leave)
+        b.connect("clicked", clicked)
+        grid.add(b)
+
+    win.connect("destroy", Gtk.main_quit)
+    win.connect("key-press-event", lambda w, e:
+                w.close() if Gdk.keyval_name(e.keyval) == "Escape" else None)
+    win.show_all()
+
+    shot = os.environ.get("SEVFACE_SHOT")
+    if shot:
+        from gi.repository import GLib
+        GLib.timeout_add(900, lambda: (
+            win.get_window().get_display().sync(), Gtk.main_quit())[1])
+
+    Gtk.main()
+    return 0
+
+
+def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
+    if "--dump" in argv:
+        return dump()
+    try:
+        return run_gui()
+    except ImportError:
+        sys.stderr.write("sevface: python-gobject is not installed\n")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
