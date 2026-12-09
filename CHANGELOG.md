@@ -104,6 +104,34 @@ copy of them.
 - Costs one new package, `python-gobject`. Python itself was already here:
   reflector, which fetches our mirrors, is a Python program
 
+### Twenty error lines, and two of them ours
+
+The first look at `journalctl -b -p 3` on a machine that had been running for
+weeks. Eighteen of the twenty were a USB device that will not enumerate, an
+`android` udev rule belonging to no package looking for a group Arch does not
+have, and the management engine on Haswell giving up after three tries. None
+of those is a fault and none of those is ours.
+
+The other two were, and they appeared every time the bar was reset:
+
+- **`sevconf apply` reloaded the bar twice.** Our Sway config starts it with
+  `swaybar_command`, so reloading Sway restarts the bar already; the SIGUSR2
+  we sent afterwards landed on an instance Sway was tearing down, and it said
+  `Bar need to run under Wayland` on the way out. The signal is sent now only
+  when Sway was left alone
+- **`sev doctor` counted the lines without naming them.** "20 error line(s)"
+  reads like a sick machine. It now adds where they come from, most first:
+  `mostly: 7×kernel, 6×systemd-udevd, 2×waybar`
+
+### Publishing tells you how to install what it just published
+
+`pacman -Sy` asks GitHub whether the database changed, GitHub says no right
+after an upload, and `severian is up to date` then hides the packages of a
+minute ago. The `sevconfig reset` that usually follows then restores the
+configuration of the version before — which is how 0.16 was first installed
+without `sevface` and with the old bar. `build.sh publish` ends by saying to
+use `pacman -Syyu`.
+
 ### Sev, at a size where the eyes read as eyes
 
 Clicking the face in the bar used to open a terminal with `sev` in it. It

@@ -367,6 +367,11 @@ publish() {
 
     local url="https://github.com/$PUBLISH_REPO/releases/download/$PUBLISH_TAG"
     ok "repo online: $url"
+    # pacman decides a database is current from what GitHub says about the
+    # file, and GitHub says the same thing right after an upload. "severian
+    # is up to date" then hides the packages you just published, and the
+    # reset that follows restores the configs of the version before.
+    note "to install it here now: sudo pacman -Syyu  (two y, or pacman keeps the old database)"
     [[ $REPO_URL == "$url" ]] || note "set REPO_URL=\"$url\" in config.sh, then rebuild (./build.sh all)"
 }
 

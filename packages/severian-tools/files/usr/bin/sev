@@ -179,8 +179,18 @@ doctor() {
     if ((cache > 2048)); then warn "package cache ${cache} MiB"; hint "sev clean keeps the last 2 versions"
     else good "package cache ${cache} MiB"; fi
 
+    # A count on its own reads like a sick machine. Twenty lines turned out
+    # to be a loose USB cable, somebody's old udev rule and a management
+    # engine that gives up on Haswell — so name where they come from.
     n=$(journalctl -b -p 3 -q --no-pager 2>/dev/null | wc -l)
-    if ((n > 0)); then warn "$n error line(s) in the log since boot"; hint "journalctl -b -p 3"
+    if ((n > 0)); then
+        warn "$n error line(s) in the log since boot"
+        src=$(journalctl -b -p 3 -q --no-pager -o json 2>/dev/null |
+              sed -n 's/.*"SYSLOG_IDENTIFIER"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' |
+              sort | uniq -c | sort -rn | head -3 |
+              awk '{printf "%s%s×%s", (NR>1 ? ", " : ""), $1, $2} END {print ""}')
+        [[ -n $src ]] && hint "mostly: $src"
+        hint "journalctl -b -p 3"
     else good "no errors in the log since boot"; fi
 
     if command -v sevsnap >/dev/null && sevsnap supported; then

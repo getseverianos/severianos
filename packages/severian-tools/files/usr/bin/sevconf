@@ -431,7 +431,7 @@ cmd_apply() {
 }
 
 do_reloads() {
-    local kinds=" $* " out
+    local kinds=" $* " out sway_reloaded=0
     if [[ $kinds == *" sway "* && -n ${SWAYSOCK:-} ]]; then
         if ! out=$(swaymsg reload 2>&1); then
             warn "Sway refused the new settings, putting the old files back"
@@ -440,11 +440,17 @@ do_reloads() {
             exit 1
         fi
         say "Sway reloaded"
+        sway_reloaded=1
     fi
     if [[ $kinds == *" mako "* ]] && command -v makoctl >/dev/null; then
         makoctl reload 2>/dev/null && say "mako reloaded"
     fi
-    if [[ $kinds == *" waybar "* ]]; then
+    # Only when Sway was left alone. Our config starts the bar with
+    # swaybar_command, so a Sway reload restarts it already; a SIGUSR2 on top
+    # of that lands on an instance Sway is tearing down, and it complains on
+    # the way out with "Bar need to run under Wayland". Two reload paths for
+    # one bar, and the second one only wrote to the journal.
+    if [[ $kinds == *" waybar "* && ${sway_reloaded:-0} == 0 ]]; then
         pkill -USR2 -x waybar 2>/dev/null && say "the bar reloaded"
     fi
     if [[ $kinds == *" idle "* ]] && command -v sevidle >/dev/null; then
