@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.0 — unreleased
+## 0.8.0 — 2026-12-09
 
 Everything between 0.1.0 and here, in one image. Installed systems already
 have it through `pacman -Syu`; this is the first medium that carries it.

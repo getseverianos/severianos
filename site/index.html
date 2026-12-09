@@ -177,10 +177,10 @@ footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wr
   <section aria-labelledby="small">
     <h2 id="small">small on purpose</h2>
     <div class="facts">
-      <div><b>~4.3 GB</b><span>on disk after installation</span></div>
-      <div><b>~650 MiB</b><span>in use after login, one terminal open (T440p)</span></div>
+      <div><b>570–700 MB</b><span>in use after login, one terminal open (T440p)</span></div>
       <div><b>x86-64 v1</b><span>no AVX2 needed, old CPUs welcome</span></div>
-      <div><b>1</b><span>theme, everywhere: Fuligin</span></div>
+      <div><b>96</b><span>settings, all in one searchable window</span></div>
+      <div><b>4</b><span>themes, each repainting every surface at once</span></div>
     </div>
   </section>
 
@@ -193,6 +193,8 @@ footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wr
       <div><h3>Light on memory</h3><p>zram swap and systemd-oomd keep machines with little RAM responsive. Every feature is measured before it ships.</p></div>
       <div><h3>Signed updates</h3><p>SeverianOS packages come from a signed repository on top of Arch Linux. The bar shows pending updates; one click installs them.</p></div>
       <div><h3>Your configs stay yours</h3><p>sevconfig compares your files with the defaults and restores them on request, with a backup of your version.</p></div>
+      <div><h3>Every setting in one window</h3><p>Colours, fonts, gaps, notifications, idle, power and kernel tuning, searchable. The window is generated from the same schema the config files are, so it cannot fall behind what the system can do.</p></div>
+      <div><h3>Sev</h3><p>A face at the left end of the bar that changes expression when a service fails, the disk fills or updates are waiting. Click him and he gets big, with what he sees and what he can do about it.</p></div>
     </div>
   </section>
 
@@ -209,19 +211,36 @@ footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wr
         <tr><td>sevshot</td><td>screenshots to ~/Pictures/Screenshots <kbd>super + print</kbd></td></tr>
         <tr><td>sevbattery</td><td>warns at 10 % and 5 % battery</td></tr>
         <tr><td>sevfetch</td><td>system info</td></tr>
+        <tr><td>sevconf</td><td>every setting from the shell: <code>list</code>, <code>get</code>, <code>set</code>, <code>diff</code>, <code>undo</code></td></tr>
+        <tr><td>sevsettings</td><td>every setting in a window <kbd>super + ,</kbd></td></tr>
+        <tr><td>sevface</td><td>Sev, with what he sees and what he can do</td></tr>
+        <tr><td>sevtheme</td><td>switch, save and restore colour themes</td></tr>
+        <tr><td>sevsnap</td><td>snapshots on btrfs; <code>sev rollback</code> goes back</td></tr>
+        <tr><td>sevpkg</td><td>search, install and remove packages <kbd>super + shift + a</kbd></td></tr>
+        <tr><td>sevdisplay</td><td>arrange screens, saved per profile <kbd>super + shift + p</kbd></td></tr>
+        <tr><td>sevwin</td><td>switch windows across workspaces <kbd>alt + tab</kbd></td></tr>
+        <tr><td>sevdrop</td><td>a dropdown terminal that keeps its session <kbd>super + alt + t</kbd></td></tr>
+        <tr><td>sevclip</td><td>clipboard history <kbd>super + shift + v</kbd></td></tr>
+        <tr><td>sevnight</td><td>night light <kbd>super + shift + n</kbd></td></tr>
+        <tr><td>sevrec</td><td>record the screen <kbd>super + shift + r</kbd></td></tr>
+        <tr><td>sevbench</td><td>measure memory, disk and boot time the same way every time</td></tr>
+        <tr><td>sev doctor</td><td>look the system over and say what is wrong</td></tr>
       </table>
     </div>
   </section>
 
   <section aria-labelledby="n">
-    <h2 id="n">coming in 0.2</h2>
+    <h2 id="n">new in 0.8.0</h2>
     <div class="soon col">
-      <p>In testing now, not in the current ISO yet:</p>
+      <p>The first image since 0.1.0. Installed systems already had all of it through <code>sevupdate</code>; this is the first medium that carries it.</p>
       <ul class="plain">
-        <li><b>sev</b>, the ember: system status in the bar and terminal, plus <code>sev doctor</code>, <code>sev clean</code> and <code>sev fix</code></li>
-        <li>One settings menu for network, sound, displays, keyboard, touchpad and more</li>
-        <li>Display profiles, clipboard history, night light, screen recording</li>
-        <li>A package manager menu to search, install and remove software</li>
+        <li><b>One place for settings.</b> Two TOML files hold what you chose and every config file is generated from them, against one schema. A file you edited by hand is never overwritten behind your back.</li>
+        <li><b>A settings window</b> built from that schema, with the screen layout arranged by dragging. <kbd>super + ,</kbd></li>
+        <li><b>Four themes</b> that change bar, menus, terminal, GTK apps and the text console at once, because the colours come from one place.</li>
+        <li><b>Sev</b>, a face in the bar that knows how the machine is doing.</li>
+        <li><b>Snapshots before every update</b> on btrfs, and one command back.</li>
+        <li><b>Kernel tuning as settings</b>: swap behaviour, write-back limits and the I/O scheduler for each kind of disk.</li>
+        <li>Media keys, English home folders, thumbnails, archives, PDFs in zathura, emoji that are emoji.</li>
       </ul>
     </div>
   </section>

@@ -12,10 +12,11 @@ It is small on purpose:
 | measured on a ThinkPad T440p (i5-4300M, 8 GB) | |
 |---|---|
 | memory in use after login (one terminal, nothing else) | **570–700 MB** |
-| disk after installation | **4.3 GB** |
 
-Every new feature has to justify its weight against these numbers. `sevbench`
-measures them on your own machine the same way every time, so you can check.
+Every new feature has to justify its weight against that number. `sevbench`
+measures it on your own machine the same way every time, so you can check,
+and it measures the disk too. The disk figure is not quoted here: the one
+that used to be was measured on 0.1.0 and has not been true for a month.
 
 ![The bar: labels in a quiet colour, values in the bright one, three groups separated by space alone](docs/screenshots/bar.png)
 
@@ -103,11 +104,6 @@ Website: <https://getseverianos.github.io/severianos/>
 - Before you install, read [docs/known-issues.md](docs/known-issues.md)
 
 ## Install
-
-> The image on the releases page is still **0.1.0**. Everything described
-> above is in the SeverianOS repository already and reaches an installed
-> system with the first `sevupdate`. The 0.8.0 image that carries all of it
-> is being prepared; see [CHANGELOG.md](CHANGELOG.md).
 
 1. Download the ISO from the releases page and check it
    (`sha256sum -c severianos-*.iso.sha256`).
