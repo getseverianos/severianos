@@ -6,7 +6,7 @@
 # How SeverianOS measures memory: reboot, log in, open one terminal,
 # wait 2 minutes, run sevbench. "ram" is "used" from free.
 
-e=$'\e[38;2;181;82;59m'; m=$'\e[38;2;111;106;98m'; r=$'\e[0m'
+e=$'\e[31m'; m=$'\e[90m'; r=$'\e[0m'
 
 up=$(awk '{print int($1)}' /proc/uptime)
 ram=$(free -m | awk '/^Mem:/ {print $3}')

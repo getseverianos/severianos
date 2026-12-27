@@ -118,6 +118,11 @@ under "your own bindings".
 - **Every menu is the same menu.** The launcher, the window switcher and each
   sev tool open one surface. Its size, corners and transparency are settings:
   `sevconf set look.menu_width 52`, `look.menu_radius`, `look.menu_alpha`.
+- **An update went wrong?** On btrfs every `sevupdate` takes a snapshot
+  first, and the newest three are in the boot menu. Pick one, look around: it
+  is your system as it was, with your files. `sev rollback` in there makes it
+  your system again, a restart leaves it. If the desktop still starts, `sev
+  rollback` works from there too.
 - **Media keys:** a keyboard with play/next/previous keys works as it should.
   Without them: **Super+Alt+Space** play/pause, **Super+Alt+Right** next,
   **Super+Alt+Left** previous. Volume and brightness are on the usual keys.

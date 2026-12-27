@@ -9,7 +9,7 @@
 #          root: ext4 or btrfs (@ @home @log @pkg), optional LUKS2 (UEFI only)
 set -Eeuo pipefail
 
-VERSION=0.1.5
+VERSION=0.1.6
 TARGET=/mnt
 LOG=/var/log/sevinstall.log
 CONF=/usr/share/severian/installer.conf
@@ -23,7 +23,7 @@ n='' m='' confirm='' FS='' HOST='' TIMEZONE='' loc='' KB='' USERNAME='' USER_PW=
 [[ -r $CONF ]] && . "$CONF"
 
 # Console in Fuligin colours (same as the live medium and the installed system)
-VT='vt.default_red=18,181,127,201,107,154,111,216,70,208,153,221,132,179,136,236 vt.default_grn=18,82,154,166,130,122,154,210,68,106,180,189,155,147,179,231 vt.default_blu=20,59,101,107,153,160,150,198,74,80,125,133,178,185,174,221'
+VT='vt.default_red=18,181,127,201,107,154,111,216,111,208,153,221,132,179,136,236 vt.default_grn=18,82,154,166,130,122,154,210,106,106,180,189,155,147,179,231 vt.default_blu=20,59,101,107,153,160,150,198,98,80,125,133,178,185,174,221'
 
 E=$'\e[38;2;181;82;59m'; B=$'\e[38;2;201;166;107m'; F=$'\e[38;2;216;210;198m'
 M=$'\e[38;2;111;106;98m'; G=$'\e[38;2;127;154;101m'; R=$'\e[0m'
@@ -180,7 +180,7 @@ fi
 # ── filesystem & encryption ────────────────────────────────────────
 section "Filesystem"
 printf '  %s1%s  ext4   %ssimple and robust (recommended for old disks)%s\n' "$B" "$R" "$M" "$R"
-printf '  %s2%s  btrfs  %scompression and subvolumes%s\n' "$B" "$R" "$M" "$R"
+printf '  %s2%s  btrfs  %scompression, and a snapshot before every update in the boot menu%s\n' "$B" "$R" "$M" "$R"
 while :; do
     ask n "Filesystem" "1"
     case $n in 1|ext4) FS=ext4; break ;; 2|btrfs) FS=btrfs; break ;; esac

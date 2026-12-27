@@ -17,8 +17,8 @@ shopt -s histappend checkwinsize
 # Prompt: ● ~/path   (the ember turns brass when the last command failed)
 __sev_prompt() {
     local s=$?
-    local ember='\[\e[38;2;181;82;59m\]' brass='\[\e[38;2;201;166;107m\]'
-    local muted='\[\e[38;2;111;106;98m\]' reset='\[\e[0m\]'
+    local ember='\[\e[31m\]' brass='\[\e[33m\]'
+    local muted='\[\e[90m\]' reset='\[\e[0m\]'
     local dot="${ember}●"
     [[ $s -ne 0 ]] && dot="${brass}●"
     PS1="${dot}${reset} ${muted}\w${reset} "

@@ -4,16 +4,24 @@
 # subvolumes and are not touched.
 #
 #   sevsnap supported            exit 0 if / is the btrfs subvolume @
+#   sevsnap current              the snapshot you started from the boot menu, if any
 #   sevsnap list
 #   sevsnap create [note]        read-only snapshot + copy of /boot kernels
 #   sevsnap rollback [NAME]      make NAME the system after the next reboot
 #   sevsnap prune                keep the newest 3, remove old rolled-back systems
+#   sevsnap menu                 write the snapshots into the boot menu again
 #
-# From a live stick, when the installed system does not boot:
+# Every snapshot can be started from the boot menu. What starts is a writable
+# copy ("try"), because a desktop does not come up properly on a read-only
+# root. The snapshot itself is never written to, and the copy is thrown away
+# with the next update. To keep a system you started this way: sev rollback.
+#
+# From a live stick, when nothing starts at all:
 #   sudo sevsnap --device /dev/sdXn rollback        (open LUKS first)
 set -uo pipefail
 
 KEEP=3
+RESERVE=${SEVSNAP_RESERVE:-200}      # MiB of the boot partition that stay free
 TOP=/run/sevsnap
 DEV=""
 BOOTDIR=/boot
@@ -21,21 +29,39 @@ BOOTDIR=/boot
 if [[ ${1:-} == --device ]]; then DEV=$2; shift 2; fi
 cmd=${1:-list}; shift || true
 
-die() { echo "sevsnap: $*" >&2; exit 1; }
+die()  { echo "sevsnap: $*" >&2; exit 1; }
+note() { echo "  $*"; }
 
 root_is_at() {
     [[ $(findmnt -no FSTYPE /) == btrfs ]] && findmnt -no OPTIONS / | grep -qE '(^|,)subvol=/?@(,|$)'
 }
+# the name of the snapshot this system was started from, or nothing
+current() { findmnt -no FSROOT / 2>/dev/null | sed -n 's#^/@snapshots/\([^/]*\)/try$#\1#p'; }
 
-if [[ $cmd == supported ]]; then root_is_at; exit; fi
+case $cmd in
+    supported) root_is_at; exit ;;
+    current)   name=$(current); [[ -n $name ]] && echo "$name"; exit ;;
+    guard)
+        # Asked by a pacman hook before every transaction. /boot belongs to
+        # the real system: a kernel installed from in here would replace its
+        # kernel but not its modules, and the real system would not start.
+        name=$(current)
+        [[ -z $name ]] && exit 0
+        echo "This is the snapshot $name, not your system. Nothing installed here would stay."
+        echo "Keep this one: sev rollback, then restart.  Leave it: just restart."
+        exit 1 ;;
+esac
 
 [[ $EUID -eq 0 ]] || die "run as root (sudo sevsnap $cmd)"
+HERE=""
+[[ -n $DEV ]] || HERE=$(current)
 
 mount_top() {
     local dev=${DEV:-$(findmnt -no SOURCE / | sed 's/\[.*//')}
-    [[ -n $DEV ]] || root_is_at || die "/ is not on btrfs subvolume @ – snapshots need a btrfs install"
+    [[ -n $DEV || -n $HERE ]] || root_is_at || die "/ is not on btrfs subvolume @ – snapshots need a btrfs install"
     mkdir -p "$TOP"
     mountpoint -q "$TOP" || mount -t btrfs -o subvolid=5 "$dev" "$TOP" || die "cannot mount $dev"
+    FSDEV=$dev
     mkdir -p "$TOP/@snapshots"
     if [[ -n $DEV ]]; then
         # live stick: /boot of the installed system lives on its ESP, mounted by the user
@@ -54,13 +80,158 @@ list() {
         s=${s%/}; printf '%s  %s\n' "${s##*/}" "$(cat "$s/note" 2>/dev/null)"
     done | sort -r
 }
+names() { list | awk '{print $1}'; }
 
+# btrfs refuses to delete a subvolume that contains others, and systemd makes
+# /var/lib/machines and /var/lib/portables subvolumes on every btrfs root. So
+# a replaced system was never really removed and kept its disk space.
+drop() {
+    local sub
+    while read -r sub; do
+        [[ -n $sub && $TOP/$sub == "$1"/* ]] && drop "$TOP/$sub"
+    done < <(btrfs subvolume list -o "$1" 2>/dev/null | sed 's/^.* path //')
+    btrfs subvolume delete "$1" >/dev/null 2>&1
+}
+
+# ── the boot menu ──────────────────────────────────────────────────────
+title() { echo "SeverianOS - snapshot ${1:0:10} ${1:11:2}:${1:13:2}"; }
+
+# Only snapshots that know about all this: inside an older one nothing would
+# stop an update from putting a foreign kernel under the real system.
+startable() { grep -qs 'sevsnap guard' "$TOP/@snapshots/$1/root/usr/share/libalpm/hooks/00-severian-snapshot.hook"; }
+
+fresh_try() {
+    local dir=$TOP/@snapshots/$1
+    if [[ $1 == "$HERE" ]]; then return 0; fi      # we are standing on it
+    if [[ -d $dir/try ]]; then drop "$dir/try" || return 1; fi
+    btrfs subvolume snapshot "$dir/root" "$dir/try" >/dev/null 2>&1 || return 1
+    # its own fstab still says that / is @
+    sed -i -E '/^[^#[:space:]]+[[:space:]]+\/[[:space:]]+btrfs[[:space:]]/ {
+        s#subvolid=[0-9]+,?##
+        s#subvol=/?@([,[:space:]])#subvol=/@snapshots/'"$1"'/try\1#
+    }' "$dir/try/etc/fstab" 2>/dev/null || true
+}
+
+# kernel options of the normal system, pointed at a snapshot; fails if there
+# is no "subvol=@" in them to point somewhere else
+retarget() {
+    local out
+    out=$(sed -E 's#(rootflags=([^ ]*,)?subvol=)/?@([ ,]|$)#\1@snapshots/'"$2"'/try\3#' <<< "$1")
+    [[ $out != "$1" ]] && printf '%s\n' "$out"
+}
+
+# systemd-boot reads only the boot partition, so each snapshot needs its
+# kernel there. Most snapshots share one: files are stored under their
+# checksum, once.
+menu_sdboot() {
+    local entries=$BOOTDIR/loader/entries store=$BOOTDIR/sevsnap
+    local base=$entries/severian.conf e s f key opts line free need old ok
+    local -A want=() plan=()
+    local -a order=()
+
+    if ! grep -qsE '^options.*subvol=/?@([ ,]|$)' "$base"; then
+        base=""
+        for e in "$entries"/*.conf; do
+            [[ $e == */severian-snapshot-* ]] && continue
+            grep -qsE '^options.*subvol=/?@([ ,]|$)' "$e" && { base=$e; break; }
+        done
+        [[ -n $base ]] || { note "no boot entry for subvolume @ – the boot menu stays as it is"; return 0; }
+    fi
+    opts=$(sed -n 's/^options[[:space:]]*//p' "$base" | tr '\n' ' ' | sed 's/ *$//')
+
+    while read -r s; do
+        startable "$s" || continue
+        [[ -n $(retarget "$opts" "$s") ]] || continue
+        e="title   $(title "$s")"$'\n' ok=1
+        while read -r key f; do
+            f=${f##*/}
+            old=$TOP/@snapshots/$s/boot/$f
+            [[ -s $old ]] || { ok=0; break; }
+            line=$(sha256sum "$old" | cut -c1-16)-$f
+            want[$line]=$old
+            e+="$(printf '%-7s' "$key") /sevsnap/$line"$'\n'
+        done < <(awk '$1 == "linux" || $1 == "initrd" { print $1, $2 }' "$base")
+        (( ok )) || continue
+        plan[$s]=$e"options $(retarget "$opts" "$s")"
+        order+=("$s")
+    done < <(names)
+
+    # first what is no longer needed, entries before the files they name
+    for e in "$entries"/severian-snapshot-*.conf; do
+        [[ -e $e ]] || continue
+        s=${e##*/severian-snapshot-}; s=${s%.conf}
+        [[ -n ${plan[$s]:-} ]] || rm -f "${e:?}"
+    done
+    for f in "$store"/*; do
+        [[ -e $f && -z ${want[${f##*/}]:-} ]] && rm -f "${f:?}"
+    done
+
+    (( ${#order[@]} )) && mkdir -p "$store"
+    for s in "${order[@]}"; do
+        ok=1
+        while read -r f; do
+            [[ -s $store/$f ]] && continue
+            need=$(( $(stat -c %s "${want[$f]}") / 1048576 + 1 ))
+            free=$(df -BM --output=avail "$BOOTDIR" | tail -n1 | tr -dc 0-9)
+            # the next kernel has to fit as well, and it matters more
+            if (( free - need < RESERVE )); then ok=0; break; fi
+            if ! { cp "${want[$f]}" "$store/$f.part" && mv "$store/$f.part" "$store/$f"; }; then
+                rm -f "${store:?}/$f.part"; ok=0; break
+            fi
+        done < <(sed -n 's#.* /sevsnap/##p' <<< "${plan[$s]}")
+        if (( ok )) && fresh_try "$s"; then
+            printf '%s\n' "${plan[$s]}" > "$entries/severian-snapshot-$s.conf.part"
+            mv "$entries/severian-snapshot-$s.conf.part" "$entries/severian-snapshot-$s.conf"
+        else
+            rm -f "${entries:?}/severian-snapshot-$s.conf"
+            note "$s is not in the boot menu (no room on $BOOTDIR) – sev rollback still knows it"
+        fi
+    done
+}
+
+# GRUB reads btrfs, so it can take the kernel out of the snapshot itself. Its
+# own configuration loads custom.cfg, so grub.cfg is never touched.
+menu_grub() {
+    local dir=$TOP/@/boot/grub linux initrd s uuid out="" cfg k
+    [[ -r $dir/grub.cfg ]] || return 0
+    linux=$(awk '$1 == "linux" && /subvol=@/ { $1 = ""; sub(/^ +/, ""); print; exit }' "$dir/grub.cfg")
+    initrd=$(awk '$1 == "initrd" { $1 = ""; sub(/^ +/, ""); print; exit }' "$dir/grub.cfg")
+    [[ -n $linux && $linux == /@/boot/* ]] || { note "no GRUB entry for subvolume @ – the boot menu stays as it is"; return 0; }
+    uuid=$(blkid -s UUID -o value "$FSDEV")
+    while read -r s; do
+        startable "$s" || continue
+        k=${linux%% *}
+        [[ -s $TOP/@snapshots/$s/root/boot/${k##*/} ]] || continue
+        fresh_try "$s" || continue
+        k=$(retarget "$linux" "$s") || continue
+        out+="    menuentry '$(title "$s")' {
+        insmod part_gpt
+        insmod btrfs
+        search --no-floppy --fs-uuid --set=root $uuid
+        linux ${k//\/@\/boot\///@snapshots/$s/try/boot/}
+        initrd ${initrd//\/@\/boot\///@snapshots/$s/try/boot/}
+    }"$'\n'
+    done < <(names)
+    cfg=$dir/custom.cfg
+    { [[ -e $cfg ]] && sed '/^# >>> sevsnap/,/^# <<< sevsnap/d' "$cfg"
+      if [[ -n $out ]]; then
+          printf "# >>> sevsnap – written by sevsnap, do not edit in here\nsubmenu 'SeverianOS snapshots' {\n%s}\n# <<< sevsnap\n" "$out"
+      fi; } > "$cfg.part"
+    mv "$cfg.part" "$cfg"
+}
+
+menu() {
+    if [[ -d $BOOTDIR/loader/entries ]]; then menu_sdboot; else menu_grub; fi
+    sync -f "$BOOTDIR" 2>/dev/null || sync
+}
+
+# ── snapshots ──────────────────────────────────────────────────────────
 create() {
     local name dir f
     name=$(date +%Y-%m-%d_%H%M%S)
     dir=$TOP/@snapshots/$name
     mkdir -p "$dir/boot"
-    btrfs -q subvolume snapshot -r "$TOP/@" "$dir/root" || { rm -rf "$dir"; die "snapshot failed"; }
+    btrfs subvolume snapshot -r "$TOP/@" "$dir/root" >/dev/null || { rm -rf "${TOP:?}/@snapshots/${name:?}"; die "snapshot failed"; }
     while read -r f; do cp -a "$f" "$dir/boot/"; done < <(boot_files "$BOOTDIR")
     echo "${*:-manual}" > "$dir/note"
     echo "  snapshot $name"
@@ -71,43 +242,54 @@ prune() {
     local s n=0
     while read -r s; do
         n=$((n + 1)); (( n <= KEEP )) && continue
-        btrfs -q subvolume delete "$TOP/@snapshots/$s/root" && rm -rf "${TOP:?}/@snapshots/$s"
-    done < <(list | awk '{print $1}')
+        if [[ -d $TOP/@snapshots/$s/try ]]; then drop "$TOP/@snapshots/$s/try" || continue; fi
+        drop "$TOP/@snapshots/$s/root" && rm -rf "${TOP:?}/@snapshots/${s:?}"
+    done < <(names)
     for s in "$TOP"/@old-*; do
-        [[ -d $s ]] || continue
-        btrfs -q subvolume delete "$s" 2>/dev/null
+        [[ -d $s ]] && drop "$s"
     done
+    menu
     [[ ${1:-} == quiet ]] || echo "  kept the newest $KEEP snapshots"
 }
 
 rollback() {
-    local name=${1:-} dir old
+    local name=${1:-$HERE} dir old
     if [[ -z $name ]]; then
         echo "  snapshots:"; list | sed 's/^/    /'
         read -rp "  roll back to (name): " name
     fi
     dir=$TOP/@snapshots/$name
-    [[ -d $dir/root ]] || die "no snapshot $name"
+    [[ -n $name && -d $dir/root ]] || die "no snapshot $name"
+    if [[ $name == "$HERE" ]]; then
+        note "you started this snapshot from the boot menu. it becomes your system again,"
+        note "as it was when it was taken – what you changed since starting it is not part of it."
+    fi
     read -rp "  the system will be as on $name after a reboot. /home is not touched. continue? [y/N] " a
     [[ $a == [yY]* ]] || exit 1
 
     old=@old-$(date +%Y-%m-%d_%H%M%S)
     mv "$TOP/@" "$TOP/$old" || die "cannot move the current system aside"
-    if ! btrfs -q subvolume snapshot "$dir/root" "$TOP/@"; then
+    if ! btrfs subvolume snapshot "$dir/root" "$TOP/@" >/dev/null; then
         mv "$TOP/$old" "$TOP/@"; die "rollback failed – nothing changed"
     fi
-    if [[ -n $(ls "$dir/boot" 2>/dev/null) ]]; then
+    # with GRUB the kernel is part of the snapshot and is already back
+    if [[ -d $BOOTDIR/loader && -n $(ls "$dir/boot" 2>/dev/null) ]]; then
         cp -a "$dir"/boot/* "$BOOTDIR/" || echo "  warning: could not restore the kernel in $BOOTDIR"
     fi
+    menu
     sync
     echo "  done – reboot now. the replaced system is kept as $old until the next 'sevsnap prune'."
 }
 
-mount_top
 case $cmd in
-    list)     list ;;
-    create)   create "$@" ;;
-    rollback) rollback "$@" ;;
-    prune)    prune ;;
-    *) sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 1 ;;
+    create|prune|menu)
+        [[ -z $HERE ]] || die "you started the snapshot $HERE – restart into the normal system first, or keep this one: sev rollback" ;;
+esac
+case $cmd in
+    list)     mount_top; list ;;
+    create)   mount_top; create "$@" ;;
+    rollback) mount_top; rollback "$@" ;;
+    prune)    mount_top; prune ;;
+    menu)     mount_top; menu ;;
+    *) sed -n '2,21s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

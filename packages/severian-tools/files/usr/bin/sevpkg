@@ -8,7 +8,7 @@
 #   sevpkg list            packages you installed yourself
 set -uo pipefail
 
-e=$'\e[38;2;181;82;59m' b=$'\e[38;2;201;166;107m' m=$'\e[38;2;111;106;98m' r=$'\e[0m'
+e=$'\e[31m' b=$'\e[33m' m=$'\e[90m' r=$'\e[0m'
 pick() { sevmenu "$1" --wide; }
 in_term() { exec foot --app-id sevpkg -W 100x30 "$0" "$@"; }
 

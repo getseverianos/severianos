@@ -48,7 +48,7 @@ ACTIONS = [
      ["foot", "--app-id", "sevupdate", "sevupdate"], "awake"),
     ("Snapshot", "take one now, without updating",
      ["foot", "--app-id", "sev-float", "-W", "80x20", "sh", "-c",
-      "sevsnap create; printf '\\n  press any key'; read -rsn1"], "calm"),
+      "sudo sevsnap create; printf '\\n  press any key'; read -rsn1"], "calm"),
     ("Go back", "return to the snapshot before the last update",
      ["foot", "--app-id", "sev-float", "-W", "90x24", "sh", "-c",
       "sev rollback; printf '\\n  press any key'; read -rsn1"], "worried"),
@@ -58,6 +58,39 @@ ACTIONS = [
     ("Settings", "everything there is to change", [SETTINGS], "calm"),
     ("Colours", "switch the theme", [SETTINGS, "--page", "Themes"], "happy"),
 ]
+
+
+def actions():
+    """Only what works on this machine.
+
+    Snapshots need btrfs. Offering them on ext4 was a button that could only
+    disappoint, and one that Sev should have known about.
+    """
+    def sevsnap(what):
+        try:
+            return subprocess.run(["sevsnap", what], capture_output=True,
+                                  timeout=5).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    snaps, inside = sevsnap("supported"), sevsnap("current")
+    out = []
+    for name, desc, cmd, look in ACTIONS:
+        if name == "Snapshot" and not snaps:
+            continue
+        if name == "Update":
+            if inside:
+                continue
+            if not snaps:
+                desc = "install what is waiting"
+        if name == "Go back":
+            if inside:
+                name, desc = "Keep this one", "make this snapshot your system"
+            elif not snaps:
+                continue
+        if shutil.which(cmd[0]):
+            out.append((name, desc, cmd, look))
+    return out
 
 
 def state():
@@ -96,7 +129,7 @@ def dump():
         print("  %s" % l)
     if foot:
         print("  %s" % foot)
-    print("actions: %s" % ", ".join(a[0] for a in ACTIONS))
+    print("actions: %s" % ", ".join(a[0] for a in actions()))
     missing = [a[0] for a in ACTIONS if not shutil.which(a[2][0])]
     print("not available here: %s" % (", ".join(missing) or "none"))
     return 0
@@ -241,7 +274,7 @@ def run_gui():
     grid.set_valign(Gtk.Align.START)
     root.pack_start(grid, False, False, 0)
 
-    for name, desc, cmd, look in ACTIONS:
+    for name, desc, cmd, look in actions():
         if not shutil.which(cmd[0]):
             continue
         b = Gtk.Button()

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # sevfetch — system info, SeverianOS style. Plain bash + coreutils.
 
-e=$'\e[38;2;181;82;59m'   # ember
-f=$'\e[38;2;216;210;198m' # text
-m=$'\e[38;2;111;106;98m'  # muted
+# The sixteen terminal colours, not numbers of our own: that way every tool
+# follows the theme.
+e=$'\e[31m'   # ember
+f=$'\e[37m' # text
+m=$'\e[90m'  # muted
 r=$'\e[0m'
 
 # shellcheck disable=SC1091
@@ -25,7 +27,7 @@ done
 read -r mt ma < <(awk '/MemTotal/{t=$2}/MemAvailable/{a=$2}END{print t,a}' /proc/meminfo)
 mem="$(( (mt-ma)/1024 )) / $(( mt/1024 )) MiB"
 host=$(cat /etc/hostname 2>/dev/null || uname -n)
-rel=$(pacman -Q severian-desktop 2>/dev/null | cut -d" " -f2)
+rel=${VERSION_ID:-}
 
 logo=(
 "${f}     ▄▄▀▀▀▀▄▄     "

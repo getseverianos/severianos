@@ -1258,6 +1258,12 @@ def apply_css(Gtk, Gdk, by_key):
                                           color: #%(bright)s; }
     .sheader entry { min-height: 26px; }
     selection { background-color: #%(accent)s; color: #%(bright)s; }
+    switch { background-image: none; background-color: #%(surface2)s;
+             border: 1px solid #%(muted2)s; }
+    switch:checked { background-color: #%(accent)s;
+                     border-color: #%(accent)s; }
+    switch slider { background-image: none; background-color: #%(text)s;
+                    border: none; box-shadow: none; }
     separator { background-color: #%(line)s; }
     scrollbar { background: transparent; }
     scrollbar slider { background: #%(muted2)s; border-radius: 6px;

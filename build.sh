@@ -70,6 +70,13 @@ packages() {
     mkdir -p "$REPO" "$BUILD/makepkg"
     local sign=() d
     [[ -n $GPG_KEY ]] && sign=(--sign --key "$GPG_KEY")
+    # Ask for the passphrase now and once, not in the middle of seven
+    # packages, where a missed prompt leaves half of them unsigned.
+    if [[ -n $GPG_KEY ]]; then
+        echo test | gpg --quiet --local-user "$GPG_KEY" --output /dev/null --yes --sign \
+            || die "signing does not work, so nothing was built – try: echo test | gpg -u $GPG_KEY --sign >/dev/null"
+        ok "signing works"
+    fi
     export SEVERIAN_REPO_URL=$REPO_URL
     if [[ -n $GPG_KEY ]]; then export SEVERIAN_REPO_SIGLEVEL=Required; else export SEVERIAN_REPO_SIGLEVEL='Optional TrustAll'; fi
     for d in $(pkgdirs); do
@@ -150,7 +157,7 @@ verify() {
     mapfile -t pkgs < <(find "$REPO" -maxdepth 1 -name '*.pkg.tar.zst' | sort)
     (( ${#pkgs[@]} )) || die "no packages in $REPO"
 
-    local work=$BUILD/verify p name f
+    local work=$BUILD/verify p name f out
     rm -rf "$work"; mkdir -p "$work" "$work/home"
 
     # 1. every shipped script must at least parse
@@ -227,7 +234,6 @@ verify() {
     local cfg=$ROOT/packages/severian-config/files
     local sevconf=$ROOT/packages/severian-tools/files/usr/bin/sevconf
     if [[ -x $sevconf && -d $cfg/usr/share/severian ]]; then
-        local out
         if out=$(SEVCONF_SHARE=$cfg/usr/share/severian \
                  SEVCONF_SKEL=$cfg/etc/skel \
                  SEVCONF_ROOT=$cfg \
@@ -238,6 +244,12 @@ verify() {
             sed 's/^/  /' <<<"$out" >&2
             die "a shipped file no longer matches what the defaults render"
         fi
+    fi
+    if out=$("$ROOT/scripts/known-defaults.sh" check 2>&1); then
+        ok "every default we ship is known, and no setting got lost"
+    else
+        printf '%s\n' "$out" >&2
+        die "run scripts/known-defaults.sh, or fill in 'renamed'"
     fi
 
     # 6. installing the set must not stop to ask a question. zathura-pdf-mupdf
@@ -392,12 +404,23 @@ publish() {
     done < <(gh release view "$PUBLISH_TAG" -R "$PUBLISH_REPO" --json assets -q '.assets[].name')
 
     local url="https://github.com/$PUBLISH_REPO/releases/download/$PUBLISH_TAG"
-    ok "repo online: $url"
-    # pacman decides a database is current from what GitHub says about the
-    # file, and GitHub says the same thing right after an upload. "severian
-    # is up to date" then hides the packages you just published, and the
-    # reset that follows restores the configs of the version before.
-    note "to install it here now: sudo pacman -Syyu  (two y, or pacman keeps the old database)"
+    # GitHub goes on serving the previous database for a minute or two after
+    # an upload. pacman then finds "nothing to do", however many y it gets,
+    # and it looks as if the update had not worked.
+    local want got i
+    want=$(sha256sum "$stage/severian.db" | cut -d' ' -f1)
+    note "waiting until GitHub serves the new database…"
+    for (( i = 0; i < 40; i++ )); do
+        got=$(curl -fsSL --max-time 20 "$url/severian.db" 2>/dev/null | sha256sum | cut -d' ' -f1 || true)
+        [[ $got == "$want" ]] && break
+        sleep 10
+    done
+    if [[ $got == "$want" ]]; then
+        ok "repo online: $url"
+        note "to install it here now: sudo pacman -Syu"
+    else
+        note "uploaded, but GitHub still serves the old database – give it a few minutes before sudo pacman -Syyu"
+    fi
     [[ $REPO_URL == "$url" ]] || note "set REPO_URL=\"$url\" in config.sh, then rebuild (./build.sh all)"
 }
 

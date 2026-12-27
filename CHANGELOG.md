@@ -1,12 +1,30 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 — unreleased
+
+### A way back that needs no terminal
+
+- Snapshots appear in the boot menu, with systemd-boot and with GRUB. What
+  starts is a writable copy, so the desktop works as usual; the snapshot
+  itself is never written to. `sev rollback` in there keeps it, a restart
+  leaves it. btrfs only
+- pacman refuses to run inside a snapshot: `/boot` belongs to the real
+  system, and a kernel installed from in there could have cost it its own
+- Replaced systems are really deleted. btrfs refused because of two
+  subvolumes systemd puts into every root, and the space stayed taken
+
+### Updates reach your files
+
+- A generated file that is still one of our older defaults is updated at the
+  next login, or right after `sevupdate`. Before, an old default looked like
+  an edit and stayed for ever. What you really edited is left alone, and
+  `sev doctor` lists it
+- A setting that gets another name takes its value along
 
 ### Glass
 
 - `sevconf set look.glass subtle` (or `full`) makes the bar, terminals, menus
-  and notifications translucent. Off by default: the shipped files are the
-  same as before, byte for byte
+  and notifications translucent. Off by default
 - Behind it the backdrop becomes a gradient painted from the theme, so each
   theme brings its own light. A wallpaper you chose yourself stays;
   `look.backdrop` decides if you want it otherwise
@@ -15,6 +33,25 @@
   window has a "Glass" group
 - `sevconf undo` no longer mistakes the files it restores for hand edits.
   Before, every later change skipped them
+
+### Themes reach everything
+
+- Terminals that are already open change with the theme. foot reads its file
+  only once, but it can be told
+- The sev tools, `sevfetch` and the prompt take their colours from the
+  terminal instead of carrying the ember with them, so Ash is ash everywhere
+- "Bright black", which most programs use for comments, is light enough to
+  read, in the text console too
+- `sevfetch` shows the version of SeverianOS and not that of a package
+
+### Smaller things
+
+- Sev offers "Snapshot" and "Go back" only where they work, asks for the
+  password when he takes one, and opens as a floating window
+- Switches in the settings window wear the accent colour instead of blue
+- Building: `packages` asks for the passphrase before it starts, `publish`
+  refuses a build that did not finish and waits until GitHub serves the
+  new database
 
 ## 0.8.0 — 2026-12-09
 

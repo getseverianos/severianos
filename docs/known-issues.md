@@ -1,7 +1,7 @@
-# Known issues and limits (0.1)
+# Known issues and limits (0.9)
 
-SeverianOS 0.1 is a public preview. Things it does not do yet — read this
-before you install.
+SeverianOS is close to 1.0 but has run on few machines that are not ours.
+What it does not do, or not yet — read this before you install.
 
 ## Installation
 
@@ -17,10 +17,25 @@ before you install.
 - **The live medium starts with a US keyboard.** The installer asks for your
   layout first and switches to it before you type any password.
 
+## Snapshots
+
+- **Only on btrfs.** On ext4, the installer's default, there is no way back
+  from an update except installing older packages by hand.
+- **`/home` is not part of a snapshot.** A program that has already converted
+  its files for a newer version may complain in an older system.
+- **A snapshot started from the boot menu is for looking and leaving.**
+  Changes in it are thrown away with the next update, and pacman refuses to
+  work in it. `sev rollback` makes it your system.
+- **Snapshots from before 0.9 have no entry in the boot menu.** The first one
+  taken with 0.9 installed has.
+
 ## Desktop
 
 - **Glass is translucent, not frosted.** Sway cannot blur what is behind a
   window, so menus and the dropdown stay dense enough to read over text.
+- **Window corners are square.** Plain Sway cannot round them.
+- **Firefox theme:** uses Firefox's built-in dark theme; a Fuligin theme will
+  follow once it is signed by Mozilla.
 
 ## Hardware
 
@@ -32,15 +47,6 @@ before you install.
   Trinity/Richland). `sevtemp` hides values outside 20–120 °C, so the bar may
   show no temperature on those machines.
 - **Fingerprint readers, webcams:** not configured. They may or may not work.
-
-## Desktop
-
-- **No snapshots / rollback** yet, even on btrfs.
-- **Window corners are square.** Plain Sway cannot round them (SwayFX can; it
-  may become an option later).
-- **`sevhelp` shows the default shortcuts,** not your own changes.
-- **Firefox theme:** uses Firefox's built-in dark theme; a Fuligin theme will
-  follow once it is signed by Mozilla.
 
 ## Updates
 

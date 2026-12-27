@@ -18,7 +18,7 @@ measures it on your own machine the same way every time, so you can check,
 and it measures the disk too. The disk figure is not quoted here: the one
 that used to be was measured on 0.1.0 and has not been true for a month.
 
-![The bar: labels in a quiet colour, values in the bright one, three groups separated by space alone](docs/screenshots/bar.png)
+![The two ends of the bar: Sev and the workspaces on the left, the readings on the right, with quiet labels and bright values](docs/screenshots/bar.png)
 
 <p align="center">
   <img src="docs/screenshots/settings-search.png" width="49%" alt="The settings window with a search for 'swap', showing two kernel tuning settings">
@@ -59,8 +59,8 @@ Website: <https://getseverianos.github.io/severianos/>
   service fails, the disk fills or updates are waiting, and says nothing
   otherwise. Click him and he gets big: what he sees, and the handful of
   things he can do about it
-- **Snapshots before every update** on btrfs, and one command back if an
-  update goes wrong
+- **Snapshots before every update** on btrfs, and they are in the boot menu:
+  if an update breaks the desktop, start yesterday's system instead
 - **systemd-boot** on UEFI, GRUB on legacy BIOS, optional full-disk encryption
 - **Signed updates** from the SeverianOS repository, on top of Arch Linux
 - Small tools of its own:

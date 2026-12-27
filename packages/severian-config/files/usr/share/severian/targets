@@ -1,10 +1,10 @@
 # SeverianOS · where generated files go
 #   template | destination | scope | reload | shipped default (machine targets)
-# ~ is the user's home. reload: sway, waybar, mako, idle, night, logind, sysctl,
+# ~ is the user's home. reload: sway, waybar, mako, foot, idle, night, logind, sysctl,
 #   udev, none. The fifth column says where the package's own copy lives, so
 #   verify-defaults can prove the two agree.
 sway.conf            | ~/.config/sway/config.d/50-severian.conf | user   | sway
-foot.ini             | ~/.config/foot/foot.ini                  | user   | none
+foot.ini             | ~/.config/foot/foot.ini                  | user   | foot
 fuzzel.ini           | ~/.config/fuzzel/fuzzel.ini              | user   | none
 mako.config          | ~/.config/mako/config                    | user   | mako
 swaylock.config      | ~/.config/swaylock/config                | user   | none

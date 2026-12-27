@@ -28,6 +28,13 @@ if [ -f "$f" ] && grep -q ' # sev:' "$f"; then
     sed -i 's/^\(.*\) # sev:\(.*\)$/# sev:\2\n\1/' "$f"
 fi
 
+# Bring generated files up to date after an update. It compares one checksum
+# and returns when nothing changed; a broken template must never keep anyone
+# out of their desktop, hence the time limit and no look at the result.
+if command -v sevconf >/dev/null 2>&1; then
+    timeout 15 sevconf apply --login >/dev/null 2>&1 || :
+fi
+
 # What the kernel actually bound a driver to. 0x10de is NVIDIA.
 cards='' nvidia=0 other=0
 for d in "${SEVSESSION_DRM:-/sys/class/drm}"/card[0-9]*; do

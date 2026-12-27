@@ -55,6 +55,18 @@ The finished ISO (`severianos-<VERSION>-x86_64.iso`) lands in `OUT_DIR`
 After changing a package, **raise `pkgrel`** (or `pkgver` for features) in its
 PKGBUILD. Installed systems only update when the version goes up.
 
+After changing a **shipped default**, a template or the schema:
+
+```sh
+scripts/known-defaults.sh
+```
+
+It adds the new checksums to `known-defaults`. That list is how `sevconf`
+tells an old default from a file somebody edited: the first is updated at the
+next login, the second is left alone. If you rename or drop a setting, write
+that into `packages/severian-config/files/usr/share/severian/renamed`, so
+nobody loses a value. `./build.sh verify` stops you if you forget either.
+
 Rule of thumb: anything an installed system needs goes into a **package**.
 `iso/airootfs/` is only for the live medium (live user, autologin, keyboard).
 

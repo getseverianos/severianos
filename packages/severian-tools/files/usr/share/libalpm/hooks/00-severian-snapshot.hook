@@ -1,0 +1,14 @@
+# A snapshot started from the boot menu shares /boot with the real system.
+# Installing anything in there could leave the real one without its kernel.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Checking that this is your system and not a snapshot...
+When = PreTransaction
+Exec = /usr/bin/sevsnap guard
+AbortOnFail

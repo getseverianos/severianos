@@ -29,7 +29,7 @@ fi
 wait=0
 [[ ${1:-} == --wait ]] && { wait=1; shift; }
 
-e=$'\e[38;2;181;82;59m'; b=$'\e[38;2;201;166;107m'; m=$'\e[38;2;111;106;98m'; r=$'\e[0m'
+e=$'\e[31m'; b=$'\e[33m'; m=$'\e[90m'; r=$'\e[0m'
 say()  { printf '  %s\n' "$*"; }
 note() { printf '  %s%s%s\n' "$m" "$*" "$r"; }
 warn() { printf '  %s!%s %s\n' "$b" "$r" "$*"; }
@@ -40,6 +40,14 @@ finish() {
 }
 
 printf '\n  %s●%s updating SeverianOS\n\n' "$e" "$r"
+
+# --- 0. not inside a snapshot -------------------------------------------
+if snap=$(sevsnap current 2>/dev/null); then
+    warn "this is the snapshot $snap, started from the boot menu"
+    note "an update in here would not stay. keep this one: sev rollback, then restart"
+    note "or restart into the normal system and update there"
+    finish 1
+fi
 
 # --- 1. a stale lock from an interrupted update ---------------------------
 if [[ -e /var/lib/pacman/db.lck ]]; then
@@ -106,11 +114,13 @@ fi
 
 if (( status == 0 )); then
     pkill -RTMIN+8 waybar 2>/dev/null || true
+    # new templates or defaults reach your files now, not at the next login
+    command -v sevconf >/dev/null && sevconf apply --updated
     command -v sevconfig >/dev/null && sevconfig status --brief
     [[ -e /usr/lib/modules/$(uname -r) ]] || printf '\n  %sa new kernel was installed – reboot when convenient%s\n' "$m" "$r"
 else
     echo
     warn "the update failed – nothing is half-installed if pacman stopped before 'checking keys'"
-    command -v sevsnap >/dev/null && sevsnap supported && note "if the system misbehaves: sev rollback"
+    command -v sevsnap >/dev/null && sevsnap supported && note "if the system misbehaves: sev rollback, or pick a snapshot in the boot menu"
 fi
 finish "$status"

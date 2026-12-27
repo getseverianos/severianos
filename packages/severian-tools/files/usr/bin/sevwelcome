@@ -7,7 +7,7 @@
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/severian
 live=0; [[ -d /run/archiso ]] && live=1
-e=$'\e[38;2;181;82;59m'; b=$'\e[38;2;201;166;107m'; g=$'\e[38;2;127;154;101m'; m=$'\e[38;2;111;106;98m'; r=$'\e[0m'
+e=$'\e[31m'; b=$'\e[33m'; g=$'\e[32m'; m=$'\e[90m'; r=$'\e[0m'
 
 theme_once() {
     # Once per user: tell GTK 4 / portal-aware apps (Firefox too) to prefer dark
@@ -104,6 +104,12 @@ case ${1:-} in
 esac
 
 theme_once
+if snap=$(sevsnap current 2>/dev/null); then
+    sleep 2
+    notify-send -a SeverianOS -t 0 "You are in a snapshot" \
+        "Your system as it was on ${snap:0:10} at ${snap:11:2}:${snap:13:2}."$'\n\nkeep it     sev rollback\nleave it    just restart'
+    exit 0
+fi
 if (( live )); then
     sleep 2
     notify-send -a SeverianOS "Welcome to SeverianOS" \

@@ -1,0 +1,7 @@
+# SeverianOS · settings that got another name
+#   old name | new name          the value moves along, in every file
+#   old name |                   retired; an old line is ignored in silence
+#
+# A name that was ever in the schema has to be there still or be listed here.
+# ./build.sh verify checks that against the history, so an update cannot
+# lose a value somebody set.

@@ -15,6 +15,7 @@
 #   sevconf unset KEY
 #   sevconf diff                   what applying would change
 #   sevconf apply                  write the files and reload
+#   sevconf apply --updated        only if an update brought new templates
 #   sevconf undo                   back to the files from before
 #   sevconf export                 the effective settings as TOML
 #   sevconf edit                   open the file in $EDITOR, then apply
@@ -33,6 +34,8 @@ SHARE=${SEVCONF_SHARE:-/usr/share/severian}
 SCHEMA=$SHARE/schema
 TARGETS=$SHARE/targets
 TPL=$SHARE/templates
+RENAMED=$SHARE/renamed          # settings that got another name
+KNOWN=$SHARE/known-defaults     # checksums of every default we ever shipped
 SYSFILE=${SEVCONF_SYSFILE:-/etc/severian/system.toml}
 USRFILE=${XDG_CONFIG_HOME:-$HOME/.config}/severian/user.toml
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/severian
@@ -43,8 +46,8 @@ SKEL=${SEVCONF_SKEL:-/etc/skel}
 # prefix for system paths, so the build can check against a checkout
 ROOT=${SEVCONF_ROOT:-}
 
-e=$'\e[38;2;181;82;59m'; f=$'\e[38;2;216;210;198m'
-m=$'\e[38;2;111;106;98m'; b=$'\e[38;2;201;166;107m'; r=$'\e[0m'
+e=$'\e[31m'; f=$'\e[37m'
+m=$'\e[90m'; b=$'\e[33m'; r=$'\e[0m'
 
 say()  { printf '  %s\n' "$*"; }
 head_() { printf '\n  %s%s%s\n\n' "$e" "$1" "$r"; }
@@ -56,6 +59,7 @@ die()  { printf '  %serror%s %s\n' "$e" "$r" "$*" >&2; exit 1; }
 
 system=0
 noapply=0
+login_quiet=0
 tmp=
 cleanup() { [[ -n $tmp && -d $tmp ]] && rm -rf "$tmp"; }
 trap cleanup EXIT
@@ -75,9 +79,18 @@ field() { schema_tsv | awk -F'\t' -v k="$1" -v n="$2" '$1 == k { print $n; found
 known()  { schema_tsv | awk -F'\t' -v k="$1" '$1 == k { found = 1 } END { exit !found }'; }
 
 # ── value files ───────────────────────────────
+# Old names are read as the new ones, so renaming a setting never loses
+# anybody's value.
 parse_file() {
     [[ -r $1 ]] || return 0
-    awk '
+    awk -v renamed="$RENAMED" '
+        BEGIN {
+            while ((getline line < renamed) > 0) {
+                if (line ~ /^[[:space:]]*(#|$)/) continue
+                split(line, a, "|"); gsub(/[[:space:]]/, "", a[1]); gsub(/[[:space:]]/, "", a[2])
+                N[a[1]] = a[2]; R[a[1]] = 1
+            }
+        }
         /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
         {
             p = index($0, "=")
@@ -86,8 +99,33 @@ parse_file() {
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
             if (v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
+            if (k in R) { if (N[k] == "") next; k = N[k] }
             print k "\t" v
         }' "$1"
+}
+
+# The same for the file itself, before we write to it: otherwise the old line
+# would stay behind next to the new one.
+migrate() {
+    local file=$1
+    [[ -w $file && -r $RENAMED ]] || return 0
+    awk -v renamed="$RENAMED" '
+        BEGIN {
+            while ((getline line < renamed) > 0) {
+                if (line ~ /^[[:space:]]*(#|$)/) continue
+                split(line, a, "|"); gsub(/[[:space:]]/, "", a[1]); gsub(/[[:space:]]/, "", a[2])
+                N[a[1]] = a[2]; R[a[1]] = 1
+            }
+        }
+        {
+            p = index($0, "="); k = substr($0, 1, p - 1); gsub(/[[:space:]]/, "", k)
+            if (p > 0 && k !~ /^#/ && (k in R)) {
+                if (N[k] != "") print N[k] " " substr($0, p)
+                next
+            }
+            print
+        }' "$file" > "$file.new"
+    if cmp -s "$file.new" "$file"; then rm -f "${file:?}.new"; else mv "$file.new" "$file"; fi
 }
 
 # effective map: defaults, then system, then (unless --defaults-only) user
@@ -175,7 +213,7 @@ derive() {
             g = V["look.glass"]; on = (g != "off")
             bar  = pct("look.bar_alpha",    g == "full" ? 38 : g == "subtle" ? 65 : 100)
             term = pct("look.term_alpha",   g == "full" ? 58 : g == "subtle" ? 80 : 100)
-            flt  = pct("look.float_alpha",  g == "full" ? 92 : g == "subtle" ? 96 : 100)
+            flt  = pct("look.float_alpha",  g == "full" ? 80 : g == "subtle" ? 94 : 100)
             note = pct("look.notify_alpha", g == "full" ? 88 : g == "subtle" ? 94 : 100)
             menu = V["look.menu_alpha"]
             if (menu == "ee" && g == "full") menu = "e4"
@@ -201,7 +239,7 @@ derive() {
             # the ground is lighter, so it moves up a step: the labels in the
             # bar, and "bright black", which is what comments are drawn in.
             print "look.bar_label\t" V[on ? "look.muted3" : "look.muted"]
-            print "look.foot_dim\t"   V[g == "full" ? "look.muted3" : on ? "look.muted" : "look.muted2"]
+            print "look.foot_dim\t"   V[g == "full" ? "look.muted3" : "look.muted"]
             print "look.term_args\t"  (V["apps.terminal"] ~ /^foot( |$)/ && term != flt \
                                       ? " -o colors-dark.alpha=" dec(term) : "")
 
@@ -316,6 +354,18 @@ ours() {
     [[ -n $want && $want == "$(sha "$dest")" ]]
 }
 
+# A file that is byte for byte something we shipped once was never touched by
+# hand: it is an old default. Without this list a default from an older
+# version looks like an edit, and no update ever reached it.
+shipped_once() {
+    [[ -r $KNOWN ]] || return 1
+    awk -v h="$(sha "$1")" -v p="${1#"$HOME"/}" \
+        '$1 == h && $2 == p { found = 1 } END { exit !found }' "$KNOWN"
+}
+
+# changes whenever an update changes what we generate
+fingerprint() { cat "$SCHEMA" "$TARGETS" "$TPL"/* 2>/dev/null | sha256sum | cut -d' ' -f1; }
+
 # ── render everything into $tmp/new, pristine into $tmp/old_default ──
 prepare() {
     local all=${1:-0}            # 1 = render every scope, for verify-defaults
@@ -373,6 +423,7 @@ cmd_set() {
     fi
     mkdir -p "${file%/*}"
     [[ -f $file ]] || printf '# SeverianOS settings. One dotted key per line.\n' > "$file"
+    migrate "$file"
     local quoted; quoted=$(quote_for "$type" "$v")
     if has_key "$file" "$k"; then
         awk -v k="$k" -v line="$k = $quoted" '
@@ -400,6 +451,7 @@ cmd_unset() {
     known "$k" || die "unknown setting: $k"
     file=$USRFILE; (( system )) && file=$SYSFILE
     [[ -f $file ]] || die "nothing set in ${file/#$HOME/\~}"
+    migrate "$file"
     has_key "$file" "$k" || die "$k is not set in ${file/#$HOME/\~}"
     awk -v k="$k" '
         {
@@ -432,15 +484,26 @@ cmd_diff() {
 }
 
 cmd_apply() {
-    local force=0
-    [[ ${1:-} == --force ]] && force=1
+    local force=0 login=0 stamp=$STATE/templates.stamp now=
+    case ${1:-} in
+        --force)   force=1 ;;
+        --updated) now=1 ;;
+        --login)   now=1 login=1 ;;
+    esac
+    if [[ -n $now ]]; then
+        now=$(fingerprint)
+        [[ $now == "$(cat "$stamp" 2>/dev/null)" ]] && return 0
+        # the first time, a refused file is news to nobody: sev doctor lists it
+        login_quiet=1
+    fi
     prepare
 
     local name dest scope reload ships changed=() reloads=() refused=()
     while IFS=$'\t' read -r name dest scope reload ships; do
         in_scope "$scope" || continue
         if [[ -e $dest ]] && cmp -s "$tmp/new/$name" "$dest"; then continue; fi
-        if [[ -e $dest ]] && ! ours "$dest" && ! cmp -s "$tmp/pristine/$name" "$dest" && (( ! force )); then
+        if [[ -e $dest ]] && ! ours "$dest" && ! cmp -s "$tmp/pristine/$name" "$dest" \
+            && ! shipped_once "$dest" && (( ! force )); then
             refused+=("${dest/#$HOME/\~}")
             continue
         fi
@@ -448,7 +511,13 @@ cmd_apply() {
         [[ $reload == none ]] || reloads+=("$reload")
     done < <(targets_tsv)
 
-    if (( ${#refused[@]} )); then
+    if (( ! system )); then
+        mkdir -p "$STATE"
+        if (( ${#refused[@]} )); then printf '%s\n' "${refused[@]/#\~/$HOME}" > "$STATE/behind"
+        else rm -f "${STATE:?}/behind"; fi
+    fi
+
+    if (( ${#refused[@]} && ! login_quiet )); then
         warn "these files differ from the defaults, so they stay as they are:"
         printf '      %s\n' "${refused[@]}" >&2
         warn "see what differs:   sevconfig diff APP      (often just an older default)"
@@ -456,7 +525,8 @@ cmd_apply() {
         warn "or overwrite:       sevconf apply --force"
     fi
     if (( ! ${#changed[@]} )); then
-        say "nothing to change"
+        (( login_quiet )) || say "nothing to change"
+        [[ -z $now ]] || printf '%s\n' "$now" > "$stamp"
         return 0
     fi
 
@@ -482,6 +552,7 @@ cmd_apply() {
 
     # write
     local new_manifest=$tmp/manifest
+    mkdir -p "$STATE"
     [[ -r $MANIFEST ]] && cp "$MANIFEST" "$new_manifest" || : > "$new_manifest"
     for line in "${changed[@]}"; do
         IFS=$'\t' read -r name dest reload <<<"$line"
@@ -491,11 +562,16 @@ cmd_apply() {
         awk -F'\t' -v d="$dest" '$1 != d' "$new_manifest" > "$new_manifest.x"
         mv "$new_manifest.x" "$new_manifest"
         printf '%s\t%s\n' "$dest" "$(sha "$dest")" >> "$new_manifest"
+        # after every file: a run cut short must not take its own files
+        # for somebody else's the next time
+        cp "$new_manifest" "$MANIFEST"
         say "wrote ${dest/#$HOME/\~}"
     done
-    mkdir -p "$STATE"; cp "$new_manifest" "$MANIFEST"
+    # last, so an interrupted run is tried again next time
+    [[ -z $now ]] || printf '%s\n' "$now" > "$stamp"
 
-    do_reloads "${reloads[@]:-}"
+    # before the desktop is up there is nothing to reload
+    (( login )) || do_reloads "${reloads[@]:-}"
     run_actions
 }
 
@@ -510,6 +586,31 @@ paint_backdrop() {
         "$(value_of look.accent)" "$(value_of look.gold)" \
         && say "painted the backdrop" \
         || warn "the backdrop could not be painted, so the plain colour shows instead"
+}
+
+# foot reads its colours only when it starts, but it listens to escape
+# sequences at any time. So terminals that are open change with the theme.
+# Only the terminals foot opened itself: tmux would take the same words as
+# colours for one of its panes and paint over the glass.
+repaint_terminals() {
+    local ini=$HOME/.config/foot/foot.ini seq tty n=0
+    [[ -r $ini ]] || return 0
+    seq=$(awk -F= '
+        function osc(code, c) { printf "\033]%s;#%s\033\\", code, c }
+        /^regular[0-7]=/ { osc("4;" substr($1, 8), $2) }
+        /^bright[0-7]=/  { osc("4;" substr($1, 7) + 8, $2) }
+        /^foreground=/   { osc(10, $2) }
+        /^background=/   { osc(11, $2) }
+        /^cursor=/       { split($2, a, " "); osc(12, a[2]) }
+        /^selection-background=/ { osc(17, $2) }
+        /^selection-foreground=/ { osc(19, $2) }' "$ini")
+    while read -r tty; do
+        [[ $tty == pts/* && -w /dev/$tty ]] || continue
+        # a terminal stopped with Ctrl+S would block us for ever
+        timeout 1 sh -c 'printf %s "$1" > "/dev/$2"' _ "$seq" "$tty" 2>/dev/null && n=$((n + 1))
+    done < <(ps -o tty= --ppid "$(pgrep -d, -u "$(id -u)" -x foot || echo 0)" 2>/dev/null | sort -u)
+    (( n )) && say "repainted $n open terminal(s)"
+    return 0
 }
 
 do_reloads() {
@@ -535,6 +636,7 @@ do_reloads() {
     if [[ $kinds == *" waybar "* && ${sway_reloaded:-0} == 0 ]]; then
         pkill -USR2 -x waybar 2>/dev/null && say "the bar reloaded"
     fi
+    [[ $kinds == *" foot "* ]] && repaint_terminals
     if [[ $kinds == *" idle "* ]] && command -v sevidle >/dev/null; then
         pkill -x swayidle 2>/dev/null
         setsid -f sevidle >/dev/null 2>&1
@@ -602,7 +704,7 @@ cmd_undo() {
         fi
     done < "$GEN/prev.tsv"
     rm -f "$GEN/prev.tsv"
-    do_reloads sway waybar mako idle night
+    do_reloads sway waybar mako foot idle night
 }
 
 cmd_export() {

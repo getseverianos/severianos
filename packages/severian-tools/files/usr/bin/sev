@@ -28,8 +28,8 @@ MASCOT=1
 if [[ -f $CONF ]] && grep -qx 'mascot=off' "$CONF"; then MASCOT=0; fi
 
 if [[ -t 1 ]]; then
-    E=$'\e[38;2;181;82;59m' B=$'\e[38;2;201;166;107m' G=$'\e[38;2;127;154;101m'
-    M=$'\e[38;2;111;106;98m' R=$'\e[0m'
+    E=$'\e[31m' B=$'\e[33m' G=$'\e[32m'
+    M=$'\e[90m' R=$'\e[0m'
 else
     E='' B='' G='' M='' R=''
 fi
@@ -58,6 +58,10 @@ mood() {
     upd=${1:-$(update_count)}
     MSG=()
     MOOD=calm
+    local snap; snap=$(sevsnap current 2>/dev/null)
+    if [[ -n $snap ]]; then
+        MOOD=awake; MSG+=("this is the snapshot $snap - sev rollback keeps it, a restart leaves it")
+    fi
     if ((failed > 0)); then MOOD=worried; MSG+=("$failed failed service(s) - sev doctor"); fi
     if ((use >= DISK_WARN)); then MOOD=worried; MSG+=("disk ${use}% full - sev clean"); fi
     if [[ -e /var/lib/pacman/db.lck ]] && ! pgrep -x pacman >/dev/null; then
@@ -199,6 +203,21 @@ doctor() {
         else good "snapshots before updates are on (sev rollback)"; fi
     fi
 
+    n=$(sevsnap current 2>/dev/null)
+    if [[ -n $n ]]; then
+        warn "this is the snapshot $n, not your system"
+        hint "sev rollback keeps it, a restart leaves it"
+    fi
+
+    # Files that are neither ours nor what we ever shipped. Editing them is
+    # fine, so this only says what follows from it; Sev does not worry.
+    n=${XDG_STATE_HOME:-$HOME/.local/state}/severian/behind
+    if [[ -s $n ]]; then
+        warn "you edited these yourself, so settings and updates pass them by:"
+        sed "s|^$HOME|~|; s/^/      /" "$n"
+        hint "sevconfig diff APP shows the difference, sevconfig reset APP takes ours"
+    else good "every generated file is up to date"; fi
+
     if ! systemctl is-enabled -q reflector.timer 2>/dev/null; then
         warn "mirrors are not refreshed automatically"; hint "sudo systemctl enable --now reflector.timer"
     fi
@@ -307,7 +326,7 @@ mem() {
 # --- rollback ------------------------------------------------------------
 rollback() {
     command -v sevsnap >/dev/null || { echo "sev: sevsnap is not installed" >&2; exit 1; }
-    if ! sevsnap supported; then
+    if ! sevsnap supported && ! sevsnap current >/dev/null; then
         head_ "sev rollback"
         warn "snapshots need a btrfs install (this system uses $(findmnt -no FSTYPE /))"
         hint "on ext4, an older package version can be installed with: sudo pacman -U /var/cache/pacman/pkg/NAME-VERSION…"
