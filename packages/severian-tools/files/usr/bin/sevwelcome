@@ -107,7 +107,7 @@ theme_once
 if snap=$(sevsnap current 2>/dev/null); then
     sleep 2
     notify-send -a SeverianOS -t 0 "You are in a snapshot" \
-        "Your system as it was on ${snap:0:10} at ${snap:11:2}:${snap:13:2}."$'\n\nkeep it     sev rollback\nleave it    just restart'
+        "Your system as of ${snap:0:10}, ${snap:11:2}:${snap:13:2}."$'\n\nkeep it     sev rollback\nleave it    just restart'
     exit 0
 fi
 if (( live )); then

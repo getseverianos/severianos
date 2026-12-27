@@ -8,6 +8,7 @@ border-radius=6
 padding=12
 margin=10
 width=340
+height=400
 default-timeout=6000
 anchor=top-right
 format=<b>%s</b>\n%b

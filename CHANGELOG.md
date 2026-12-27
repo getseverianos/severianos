@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 — unreleased
+## 0.9.0 — 2026-12-27
 
 ### A way back that needs no terminal
 
@@ -59,6 +59,10 @@
 
 ### Smaller things
 
+- Notifications grow with their text. They used to stop after three lines,
+  which cut off half of the welcome on the live medium
+- A freshly installed system can install packages right away, not only after
+  its first update
 - Sev offers "Snapshot" and "Go back" only where they work, asks for the
   password when he takes one, and opens as a floating window
 - Switches in the settings window wear the accent colour instead of blue

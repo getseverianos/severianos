@@ -9,7 +9,7 @@
 #          root: ext4 or btrfs (@ @home @log @pkg), optional LUKS2 (UEFI only)
 set -Eeuo pipefail
 
-VERSION=0.1.7
+VERSION=0.1.8
 TARGET=/mnt
 LOG=/var/log/sevinstall.log
 CONF=/usr/share/severian/installer.conf
@@ -455,6 +455,9 @@ EOF
 fi
 # the sync databases came from the live medium – let the new system fetch its own
 rm -f "$TARGET"/var/lib/pacman/sync/severian.*
+# and do it now: without a list for every repository pacman refuses to install
+# anything, and a new user meets that error first
+if [[ -n $REPO_URL ]]; then ch pacman -Sy >/dev/null 2>&1 || note "package lists come with the first update"; fi
 
 # The settings of this machine, in the one place that owns them from now on.
 # sevconf reads this file; generated files are written on first use.

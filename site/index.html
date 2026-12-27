@@ -179,7 +179,7 @@ footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wr
     <div class="facts">
       <div><b>570–700 MB</b><span>in use after login, one terminal open (T440p)</span></div>
       <div><b>x86-64 v1</b><span>no AVX2 needed, old CPUs welcome</span></div>
-      <div><b>96</b><span>settings, all in one searchable window</span></div>
+      <div><b>120</b><span>settings, all in one searchable window</span></div>
       <div><b>4</b><span>themes, each repainting every surface at once</span></div>
     </div>
   </section>
@@ -215,7 +215,7 @@ footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wr
         <tr><td>sevsettings</td><td>every setting in a window <kbd>super + ,</kbd></td></tr>
         <tr><td>sevface</td><td>Sev, with what he sees and what he can do</td></tr>
         <tr><td>sevtheme</td><td>switch, save and restore colour themes</td></tr>
-        <tr><td>sevsnap</td><td>snapshots on btrfs; <code>sev rollback</code> goes back</td></tr>
+        <tr><td>sevsnap</td><td>snapshots on btrfs, also in the boot menu; <code>sev rollback</code> goes back</td></tr>
         <tr><td>sevpkg</td><td>search, install and remove packages <kbd>super + shift + a</kbd></td></tr>
         <tr><td>sevdisplay</td><td>arrange screens, saved per profile <kbd>super + shift + p</kbd></td></tr>
         <tr><td>sevwin</td><td>switch windows across workspaces <kbd>alt + tab</kbd></td></tr>
@@ -230,17 +230,15 @@ footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wr
   </section>
 
   <section aria-labelledby="n">
-    <h2 id="n">new in 0.8.0</h2>
+    <h2 id="n">new in 0.9.0</h2>
     <div class="soon col">
-      <p>The first image since 0.1.0. Installed systems already had all of it through <code>sevupdate</code>; this is the first medium that carries it.</p>
       <ul class="plain">
-        <li><b>One place for settings.</b> Two TOML files hold what you chose and every config file is generated from them, against one schema. A file you edited by hand is never overwritten behind your back.</li>
-        <li><b>A settings window</b> built from that schema, with the screen layout arranged by dragging. <kbd>super + ,</kbd></li>
-        <li><b>Four themes</b> that change bar, menus, terminal, GTK apps and the text console at once, because the colours come from one place.</li>
-        <li><b>Sev</b>, a face in the bar that knows how the machine is doing.</li>
-        <li><b>Snapshots before every update</b> on btrfs, and one command back.</li>
-        <li><b>Kernel tuning as settings</b>: swap behaviour, write-back limits and the I/O scheduler for each kind of disk.</li>
-        <li>Media keys, English home folders, thumbnails, archives, PDFs in zathura, emoji that are emoji.</li>
+        <li><b>A way back from the boot menu.</b> On btrfs every update is preceded by a snapshot, and the newest three can be started like any other system. Keep one with <code>sev rollback</code>, or restart and leave it.</li>
+        <li><b>A bar you put together yourself.</b> Load, clock speed, network speed, free memory, time left, watts, what is playing: each reading is a button in the settings window.</li>
+        <li><b>Glass.</b> The bar, terminals and menus can turn translucent over a gradient painted from the theme. One setting, off by default.</li>
+        <li><b>Themes reach everything</b>, including the terminals that are already open.</li>
+        <li><b>Updates reach your files.</b> Defaults you never touched move along with an update; what you edited is left alone.</li>
+        <li><b>Every key for one window</b> <kbd>super + f12</kbd>, for virtual machines and remote desktops.</li>
       </ul>
     </div>
   </section>
