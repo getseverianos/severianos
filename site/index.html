@@ -1,301 +1,421 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="fuligin">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SeverianOS</title>
-<meta name="description" content="A quiet Sway desktop, based on Arch Linux. Finished on first boot, light on old hardware, one consistent look.">
+<title>SeverianOS, a Sway desktop that is already set up</title>
+<meta name="description" content="Arch Linux with a finished Sway desktop. Four themes, a bar you put together yourself, and snapshots you can start from the boot menu. For AMD and Intel machines, old ones included.">
 <meta property="og:title" content="SeverianOS">
-<meta property="og:description" content="A quiet Sway desktop, based on Arch Linux.">
-<meta property="og:image" content="img/desktop.jpg">
+<meta property="og:description" content="Arch Linux with a finished Sway desktop.">
+<meta property="og:image" content="https://getseverianos.github.io/severianos/img/desktop-fuligin.jpg">
+<meta name="theme-color" content="#121214">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/jetbrains-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Fuligin: one dark world, a single ember accent. Layout: a narrow column, terminal-like rhythm. */
+/* The page wears the desktop. The four palettes are the four theme files, and
+   the backdrop is the gradient sevbackdrop paints: three lights, two in the
+   accent and one in brass, at the same places. */
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap; src: url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 600; font-display: swap; src: url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Noto Sans"; font-weight: 400; font-display: swap; src: url(fonts/noto-sans-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Noto Sans"; font-weight: 600; font-display: swap; src: url(fonts/noto-sans-latin-600-normal.woff2) format("woff2"); }
+
+@property --bg { syntax: "<color>"; inherits: true; initial-value: #121214; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #b5523b; }
+@property --gold { syntax: "<color>"; inherits: true; initial-value: #c9a66b; }
+
 :root {
-  --bg: #121214;
-  --surface: #1c1b1f;
-  --line: #2a292e;
-  --muted: #8a857c;
-  --fg: #d8d2c6;
-  --bright: #e6e1d8;
-  --ember: #b5523b;
-  --brass: #c9a66b;
+  --bg: #121214; --surface: #1c1b1f; --surface2: #2a292e;
+  --text: #d8d2c6; --bright: #e6e1d8; --quiet: #aaa499;
+  --accent: #b5523b; --lift: #d06a50; --gold: #c9a66b; --green: #7f9a65;
+  --line: color-mix(in srgb, var(--bright) 14%, transparent);
+  --glass: color-mix(in srgb, var(--bg) 66%, transparent);
   --mono: "JetBrains Mono", "DejaVu Sans Mono", ui-monospace, monospace;
   --sans: "Noto Sans", system-ui, sans-serif;
   color-scheme: dark;
+  transition: --bg .5s, --accent .5s, --gold .5s;
 }
+[data-theme="ember"] {
+  --bg: #14110f; --surface: #1e1a17; --surface2: #2d2621;
+  --text: #dcd2c2; --bright: #eee5d6; --quiet: #b5a999;
+  --accent: #c05a32; --lift: #e07c4a; --gold: #d4ad63; --green: #8a9c5f;
+}
+[data-theme="ash"] {
+  --bg: #121315; --surface: #1b1d20; --surface2: #282b2f;
+  --text: #d2d2cf; --bright: #e4e4e0; --quiet: #a6a8aa;
+  --accent: #7d8b93; --lift: #9aa8b0; --gold: #a9a28c; --green: #7d9177;
+}
+[data-theme="fuligin-deep"] {
+  --bg: #0b0b0d; --surface: #161519; --surface2: #262529;
+  --text: #e4ded2; --bright: #f4efe6; --quiet: #b0aaa0;
+  --accent: #c75a3f; --lift: #e67a5c; --gold: #d6b074; --green: #8aa76e;
+}
+
 * { box-sizing: border-box; }
-html { background: var(--bg); }
-body {
-  margin: 0; background: var(--bg); color: var(--fg);
-  font: 16px/1.65 var(--sans);
-  -webkit-font-smoothing: antialiased;
+html { background: var(--bg); scroll-padding-top: 56px; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+body { margin: 0; color: var(--text); font: 17px/1.65 var(--sans); }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; background:
+    radial-gradient(88vw 132vh at 14% 110%, color-mix(in srgb, var(--accent) 52%, transparent), color-mix(in srgb, var(--accent) 40%, transparent) 25%, color-mix(in srgb, var(--accent) 19%, transparent) 50%, color-mix(in srgb, var(--accent) 5%, transparent) 75%, transparent),
+    radial-gradient(84vw 112vh at 88% -14%, color-mix(in srgb, var(--gold) 30%, transparent), color-mix(in srgb, var(--gold) 23%, transparent) 25%, color-mix(in srgb, var(--gold) 11%, transparent) 50%, color-mix(in srgb, var(--gold) 3%, transparent) 75%, transparent),
+    radial-gradient(60vw 68vh at 30% -16%, color-mix(in srgb, var(--accent) 28%, transparent), color-mix(in srgb, var(--accent) 10%, transparent) 50%, transparent),
+    var(--bg);
 }
-a { color: var(--bright); text-decoration-color: var(--ember); text-underline-offset: 3px; }
-a:hover { color: var(--brass); }
-:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
-code, pre, .mono { font-family: var(--mono); font-size: 0.9em; }
-code { color: var(--bright); }
+a { color: var(--bright); text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+a:hover { text-decoration-color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+code, pre, kbd { font-family: var(--mono); font-size: .88em; }
+code, kbd { color: var(--bright); }
+button { font: inherit; color: inherit; cursor: pointer; }
 
-.wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
-.col { max-width: 680px; }
+.wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
 
-/* bar, like waybar */
-.bar {
-  position: sticky; top: 0; z-index: 2;
-  background: var(--bg); border-bottom: 1px solid var(--line);
-  font: 12px/1 var(--mono);
+/* ── the bar at the top: Sev, the workspaces, the clock ── */
+.top {
+  position: sticky; top: 0; z-index: 5; font: 13px/1 var(--mono);
+  background: color-mix(in srgb, var(--bg) 94%, var(--bright)); border-bottom: 1px solid var(--line);
 }
-.bar .wrap { display: flex; align-items: center; gap: 20px; height: 40px; }
-.bar .dot { color: var(--ember); font-size: 14px; }
-.bar .ws { color: var(--bright); box-shadow: inset 0 -2px var(--ember); padding: 13px 8px; }
-.bar nav { margin-left: auto; display: flex; gap: 18px; flex-wrap: wrap; }
-.bar nav a { color: var(--muted); text-decoration: none; }
-.bar nav a:hover { color: var(--bright); }
+.top .in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; height: 40px; padding: 0 12px; }
+.top .left { display: flex; min-width: 0; }
+.sev { background: none; border: 0; padding: 0 12px; color: var(--lift); white-space: pre; font-size: 15px; }
+.top a { display: flex; align-items: center; padding: 0 12px; color: var(--quiet); text-decoration: none; }
+.top a:hover { color: var(--bright); background: color-mix(in srgb, var(--bright) 9%, transparent); }
+.top a[aria-current] { color: var(--bright); box-shadow: inset 0 -2px var(--accent); }
+.top time { align-self: center; color: var(--bright); }
+.top .right { display: flex; justify-content: flex-end; }
 
-header { padding: 72px 0 40px; }
-.mark { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
-.mark img { width: 56px; height: 56px; }
-.mark span { font: 600 15px/1 var(--mono); color: var(--bright); letter-spacing: 0.02em; }
-h1 {
-  font: 600 clamp(32px, 5vw, 48px)/1.12 var(--mono);
-  color: var(--bright); margin: 0 0 20px; letter-spacing: -0.02em;
-  text-wrap: balance;
+/* ── opening ── */
+.open { padding: 88px 0 0; }
+h1 { font: 600 clamp(34px, 6vw, 68px)/1.06 var(--mono); letter-spacing: -.035em; color: var(--bright); margin: 0; max-width: 20ch; text-wrap: balance; }
+.lede { font-size: 20px; line-height: 1.55; max-width: 56ch; margin: 28px 0 0; }
+.act { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; margin: 36px 0 0; }
+.get { font: 600 16px/1 var(--mono); padding: 17px 24px; border-radius: 8px; background: var(--bright); color: var(--bg); text-decoration: none; }
+.get:hover { background: #fff; }
+.act span { color: var(--quiet); font-size: 15px; }
+
+.wear { margin: 88px 0 0; }
+.wear .row { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+.wear p { margin: 0; max-width: 46ch; }
+.themes { display: flex; flex-wrap: wrap; gap: 8px; }
+.themes button { display: flex; align-items: center; gap: 10px; padding: 9px 14px 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--glass); font: 14px/1 var(--mono); }
+.themes button:hover { border-color: var(--quiet); }
+.themes button[aria-pressed="true"] { border-color: var(--accent); color: var(--bright); background: var(--surface2); }
+.themes i { display: flex; border-radius: 3px; overflow: hidden; }
+.themes b { width: 9px; height: 20px; }
+.screen { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); }
+
+/* ── sections ── */
+section { padding: 136px 0 0; }
+h2 { font: 600 clamp(25px, 3.4vw, 38px)/1.15 var(--mono); letter-spacing: -.025em; color: var(--bright); margin: 0 0 18px; max-width: 24ch; text-wrap: balance; }
+h3 { font: 600 17px/1.35 var(--mono); color: var(--bright); margin: 0 0 6px; }
+section > p, .say p { max-width: 62ch; margin: 0 0 16px; }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px 72px; align-items: start; }
+
+/* the bar somebody puts together */
+.demo { margin: 36px 0 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--glass); }
+.demobar { display: flex; justify-content: flex-end; gap: 26px; padding: 0 16px; min-height: 40px; align-items: center; overflow-x: auto; white-space: pre; font: 14px/1 var(--mono); color: var(--bright); border-bottom: 1px solid var(--line); background: linear-gradient(color-mix(in srgb, var(--bright) 9%, transparent), transparent); }
+.demobar > :first-child { margin-left: auto; }
+.demobar s { text-decoration: none; color: var(--quiet); }
+.demo ul { list-style: none; margin: 0; padding: 6px 20px 10px; }
+.demo li { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.demo li:last-child { border: 0; }
+.demo li > div { display: flex; flex-wrap: wrap; gap: 2px; }
+.demo button { border: 0; background: var(--surface2); padding: 9px 12px; font-size: 14px; line-height: 1; color: var(--text); }
+.demo button:first-child { border-radius: 6px 0 0 6px; } .demo button:last-child { border-radius: 0 6px 6px 0; }
+.demo button:hover { color: var(--bright); background: color-mix(in srgb, var(--surface2) 80%, var(--bright)); }
+.demo button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+[data-theme="ash"] .demo button[aria-pressed="true"] { color: var(--bg); }
+.under { color: var(--quiet); font-size: 15px; margin: 14px 0 0; }
+
+/* the boot menu, as it looks */
+.boot { background: #000; color: #a8a8a8; border-radius: 10px; border: 1px solid var(--line); padding: 64px 16px; font: 14px/1.5 var(--mono); text-align: center; overflow-x: auto; }
+.boot div { width: max-content; margin: auto; padding: 0 12px; min-width: 36ch; }
+.boot .on { background: #a8a8a8; color: #000; }
+
+/* Sev */
+.face { font: 600 clamp(24px, 4vw, 40px)/1.18 var(--mono); color: var(--lift); margin: 0; white-space: pre; }
+.face u { text-decoration: none; color: var(--gold); }
+.moods { list-style: none; margin: 0; padding: 0; }
+.moods button { width: 100%; display: grid; grid-template-columns: 5.5em 1fr; gap: 16px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 14px 8px; }
+.moods li:last-child button { border: 0; }
+.moods button:hover, .moods button[aria-pressed="true"] { background: color-mix(in srgb, var(--bright) 7%, transparent); color: var(--bright); }
+.moods code { white-space: pre; color: var(--lift); font-size: 1em; }
+
+pre.term { margin: 0; padding: 20px 22px; border-radius: 10px; border: 1px solid var(--line); background: var(--glass); color: var(--text); overflow-x: auto; line-height: 1.7; font-size: 14.5px; }
+.term i { font-style: normal; color: var(--lift); } .term s { text-decoration: none; color: var(--quiet); } .term b { font-weight: 400; color: var(--green); }
+
+.has { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 34px 56px; margin-top: 36px; }
+.has p { margin: 0; font-size: 16px; }
+dl { margin: 32px 0 0; } dl > div { display: grid; grid-template-columns: minmax(0, 13em) 1fr; gap: 4px 28px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+dl > div:last-child { border: 0; } dt { font: 15px/1.6 var(--mono); color: var(--bright); } dd { margin: 0; }
+dd kbd { color: var(--quiet); white-space: nowrap; }
+details { margin-top: 40px; } summary { cursor: pointer; font: 600 16px/1.5 var(--mono); color: var(--bright); } summary:hover { color: var(--gold); }
+ol { padding: 0; margin: 0; list-style: none; counter-reset: s; }
+ol li { counter-increment: s; position: relative; padding: 0 0 20px 44px; } ol li::before { content: counter(s); position: absolute; left: 0; font: 600 20px/1.4 var(--mono); color: var(--lift); }
+footer { margin-top: 152px; border-top: 1px solid var(--line); padding: 32px 0 56px; color: var(--quiet); font-size: 15px; }
+footer p { max-width: 70ch; margin: 0 0 8px; }
+
+@media (max-width: 820px) {
+  .split { grid-template-columns: 1fr; }
+  section { padding-top: 96px; } .open { padding-top: 56px; } .wear { margin-top: 64px; }
+  .top .in { grid-template-columns: 1fr auto auto; } .top .left a { display: none; }
+  .screen { aspect-ratio: 5/4; object-fit: cover; object-position: left top; }
+  .lede { font-size: 18px; } dl > div { grid-template-columns: 1fr; } .boot { padding: 40px 8px; font-size: 12px; }
 }
-h1 em { font-style: normal; color: var(--ember); }
-.lede { font-size: 18px; color: var(--fg); margin: 0 0 32px; }
-.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.btn {
-  display: inline-block; padding: 12px 20px; border-radius: 6px;
-  font: 600 14px/1 var(--mono); text-decoration: none;
-  border: 1px solid var(--line); color: var(--bright); background: var(--surface);
-}
-.btn.primary { background: var(--ember); border-color: var(--ember); color: var(--bright); }
-.btn.primary:hover { background: #c45d44; color: var(--bright); }
-.btn:hover { border-color: var(--muted); }
-.note { font: 12px/1.5 var(--mono); color: var(--muted); margin-top: 14px; }
-
-.shot { margin: 8px 0 0; }
-.shot img {
-  display: block; width: 100%; height: auto;
-  border: 1px solid var(--line); border-radius: 6px;
-}
-.shot figcaption { font: 12px/1.5 var(--mono); color: var(--muted); margin-top: 10px; }
-
-section { padding: 72px 0 0; }
-h2 {
-  font: 600 13px/1 var(--mono); text-transform: lowercase; letter-spacing: 0.04em;
-  color: var(--ember); margin: 0 0 24px;
-}
-h2::before { content: "● "; }
-h3 { font: 600 16px/1.3 var(--mono); color: var(--bright); margin: 0 0 6px; }
-
-.facts {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
-}
-.facts div { background: var(--bg); padding: 20px; }
-.facts b { display: block; font: 600 22px/1.2 var(--mono); color: var(--bright); font-variant-numeric: tabular-nums; }
-.facts span { font-size: 14px; color: var(--muted); }
-
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 32px 40px; }
-.grid p { margin: 0; color: var(--fg); font-size: 15px; }
-
-.tools { width: 100%; border-collapse: collapse; font-size: 15px; }
-.tools td { padding: 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.tools td:first-child { font-family: var(--mono); color: var(--brass); white-space: nowrap; padding-right: 24px; width: 1%; }
-.tools kbd { font: 12px var(--mono); color: var(--muted); }
-
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: start; }
-@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
-
-pre {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
-  padding: 16px 18px; overflow-x: auto; color: var(--bright); line-height: 1.6; margin: 12px 0 0;
-}
-pre .c { color: var(--muted); }
-ol.steps { padding-left: 1.2em; margin: 0; }
-ol.steps li { margin-bottom: 14px; }
-ol.steps li::marker { font-family: var(--mono); color: var(--ember); }
-
-ul.plain { list-style: none; padding: 0; margin: 0; }
-ul.plain li { padding: 8px 0; border-bottom: 1px solid var(--line); }
-ul.plain li::before { content: "– "; color: var(--muted); }
-.yes::before { content: "✓ " !important; color: #7f9a65 !important; }
-.no::before { content: "✗ " !important; color: var(--brass) !important; }
-
-.soon { border: 1px dashed var(--line); border-radius: 6px; padding: 20px 24px; }
-.soon p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
-
-footer {
-  margin-top: 96px; padding: 28px 0 40px; border-top: 1px solid var(--line);
-  font: 12px/1.7 var(--mono); color: var(--muted);
-}
-footer .wrap { display: flex; gap: 24px; justify-content: space-between; flex-wrap: wrap; }
+@media (max-width: 480px) { .demobar { font-size: 12.5px; gap: 16px; } .top .right .gh { display: none; } }
+@media (prefers-reduced-motion: reduce) { :root { transition: none; } }
 </style>
 </head>
 <body>
 
-<div class="bar">
-  <div class="wrap">
-    <span class="dot" aria-hidden="true">●</span>
-    <span class="ws">1</span>
-    <nav aria-label="Sections">
-      <a href="#features">features</a>
-      <a href="#hardware">hardware</a>
-      <a href="#install">install</a>
-      <a href="https://github.com/getseverianos/severianos">github</a>
-    </nav>
+<div class="top"><div class="in">
+  <div class="left">
+    <button class="sev" id="sev" type="button" aria-label="Sev, the face in the bar. Click to make him blink.">(-  -)</button>
+    <a href="#bar">bar</a><a href="#back">snapshots</a><a href="#files">settings</a><a href="#limits">hardware</a>
+  </div>
+  <time id="clock"></time>
+  <div class="right"><a class="gh" href="https://github.com/getseverianos/severianos">GitHub</a><a href="#install">Install</a></div>
+</div></div>
+
+<main class="wrap">
+
+<div class="open">
+  <h1>A Sway desktop that is already set up</h1>
+  <p class="lede">SeverianOS is Arch Linux with Sway, a bar, a launcher, a terminal and a browser that belong together from the first boot. It is built on a ThinkPad from 2013, for machines with AMD or Intel graphics.</p>
+  <div class="act">
+    <a class="get" href="https://github.com/getseverianos/severianos/releases/latest">Download the ISO</a>
+    <span>1.6 GB, signed. It starts as a live system, so you can look before you install.</span>
   </div>
 </div>
 
-<main class="wrap">
-  <header>
-    <div class="col">
-      <div class="mark">
-        <img src="img/logo.svg" alt="SeverianOS logo: an old sun on the horizon with a rising ember" width="56" height="56">
-        <span>SeverianOS</span>
-      </div>
-      <h1>A quiet Sway desktop, <em>based on Arch Linux.</em></h1>
-      <p class="lede">SeverianOS boots into a finished tiling desktop with one consistent look, from the boot menu to the shell prompt. It stays light enough for a ten-year-old laptop and needs no evening of setup.</p>
-      <div class="actions">
-        <a class="btn primary" href="https://github.com/getseverianos/severianos/releases/latest">Download the ISO</a>
-        <a class="btn" href="https://github.com/getseverianos/severianos">Source on GitHub</a>
-      </div>
-      <p class="note">x86-64 · AMD and Intel graphics · signed ISO and packages · free software (GPL-3.0)</p>
+<div class="wear">
+  <div class="row">
+    <p id="weartext">These are the four themes. On the desktop, switching one repaints the bar, the menus and every open terminal. GTK programs take it when they next start.</p>
+    <div class="themes" id="themes" role="group" aria-label="Theme" hidden>
+      <button type="button" data-t="fuligin" aria-pressed="true"><i aria-hidden="true"><b style="background:#121214"></b><b style="background:#b5523b"></b><b style="background:#c9a66b"></b><b style="background:#d8d2c6"></b></i>Fuligin</button>
+      <button type="button" data-t="ember" aria-pressed="false"><i aria-hidden="true"><b style="background:#14110f"></b><b style="background:#c05a32"></b><b style="background:#d4ad63"></b><b style="background:#dcd2c2"></b></i>Ember</button>
+      <button type="button" data-t="ash" aria-pressed="false"><i aria-hidden="true"><b style="background:#121315"></b><b style="background:#7d8b93"></b><b style="background:#a9a28c"></b><b style="background:#d2d2cf"></b></i>Ash</button>
+      <button type="button" data-t="fuligin-deep" aria-pressed="false"><i aria-hidden="true"><b style="background:#0b0b0d"></b><b style="background:#c75a3f"></b><b style="background:#d6b074"></b><b style="background:#e4ded2"></b></i>Fuligin Deep</button>
     </div>
-  </header>
+  </div>
+  <img class="screen" id="screen" src="img/desktop-fuligin.jpg" width="1913" height="1077" alt="The desktop on a ThinkPad T440p: three tiled terminals over a dark red gradient, showing sevfetch, Sev and the list of themes, with the bar on top">
+  <p class="under">A ThinkPad T440p in daily use. The memory it shows includes a browser and other programs outside the picture.</p>
+</div>
 
-  <figure class="shot">
-    <img src="img/desktop.jpg" alt="SeverianOS desktop on a ThinkPad T440p: a terminal with sevfetch on the left, Firefox on the right, Waybar at the top" width="1920" height="1080">
-    <figcaption>ThinkPad T440p, 2013 · terminal and browser side by side, Waybar on top</figcaption>
-  </figure>
+<section id="bar">
+  <h2>Put the bar together</h2>
+  <p>Every reading offers several values, and you take as many as you like. This is the same list as in the settings window, with sample values.</p>
+  <div class="demo">
+    <div class="demobar" id="demobar" aria-live="polite"><span><s>cpu</s> 16%</span><span><s>ram</s> 50%</span><span><s>wlan</s> 61%</span><span><s>bat</s> 82%</span></div>
+    <ul id="picks"></ul>
+  </div>
+  <p class="under">There is also the window title, what is playing, brightness, the power profile, a tray, and a sign when something records your microphone or screen.</p>
+</section>
 
-  <section aria-labelledby="small">
-    <h2 id="small">small on purpose</h2>
-    <div class="facts">
-      <div><b>570–700 MB</b><span>in use after login, one terminal open (T440p)</span></div>
-      <div><b>x86-64 v1</b><span>no AVX2 needed, old CPUs welcome</span></div>
-      <div><b>120</b><span>settings, all in one searchable window</span></div>
-      <div><b>4</b><span>themes, each repainting every surface at once</span></div>
+<section id="back">
+  <div class="split">
+    <div class="say">
+      <h2>If an update goes wrong, start yesterday</h2>
+      <p>On btrfs, every update begins with a snapshot, and the newest three are in the boot menu. Pick one and your desktop comes up as it was, with your files as they are now.</p>
+      <p>Keep it with <code>sev rollback</code>, or restart and it was only a look. While you are in there, the package manager refuses to run, because the kernel belongs to the real system.</p>
     </div>
-  </section>
-
-  <section id="features" aria-labelledby="f">
-    <h2 id="f">what you get</h2>
-    <div class="grid">
-      <div><h3>Sway, finished</h3><p>Waybar, foot, fuzzel, mako, swaylock and swayidle, configured to work together on first boot. Super+F1 shows every shortcut.</p></div>
-      <div><h3>Fuligin everywhere</h3><p>A near-black palette with one ember accent across boot menu, console, login, desktop, GTK apps and terminal.</p></div>
-      <div><h3>A browser without the noise</h3><p>sevbrowser is Firefox with telemetry, studies, Pocket and sponsored content switched off and a local start page.</p></div>
-      <div><h3>Light on memory</h3><p>zram swap and systemd-oomd keep machines with little RAM responsive. Every feature is measured before it ships.</p></div>
-      <div><h3>Signed updates</h3><p>SeverianOS packages come from a signed repository on top of Arch Linux. The bar shows pending updates; one click installs them.</p></div>
-      <div><h3>Your configs stay yours</h3><p>sevconfig compares your files with the defaults and restores them on request, with a backup of your version.</p></div>
-      <div><h3>Every setting in one window</h3><p>Colours, fonts, gaps, notifications, idle, power and kernel tuning, searchable. The window is generated from the same schema the config files are, so it cannot fall behind what the system can do.</p></div>
-      <div><h3>Sev</h3><p>A face at the left end of the bar that changes expression when a service fails, the disk fills or updates are waiting. Click him and he gets big, with what he sees and what he can do about it.</p></div>
+    <div class="boot" role="img" aria-label="The boot menu with three entries: SeverianOS, a snapshot from 27 December 2026 at 12:22, which is selected, and Reboot Into Firmware Interface">
+      <div>SeverianOS</div><div class="on">SeverianOS - snapshot 2026-12-27 12:22</div><div>Reboot Into Firmware Interface</div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section aria-labelledby="t">
-    <h2 id="t">small tools of its own</h2>
-    <div class="col">
-      <table class="tools">
-        <tr><td>sevinstall</td><td>the installer: ext4 or btrfs, optional full-disk encryption, UEFI or BIOS</td></tr>
-        <tr><td>sevupdate</td><td>update the system</td></tr>
-        <tr><td>sevconfig</td><td>compare your configs with the defaults, restore them</td></tr>
-        <tr><td>sevhelp</td><td>all shortcuts <kbd>super + f1</kbd></td></tr>
-        <tr><td>sevkeyboard</td><td>pick a keyboard layout <kbd>super + f2</kbd></td></tr>
-        <tr><td>sevpower</td><td>lock, log out, reboot, power off <kbd>super + shift + e</kbd></td></tr>
-        <tr><td>sevshot</td><td>screenshots to ~/Pictures/Screenshots <kbd>super + print</kbd></td></tr>
-        <tr><td>sevbattery</td><td>warns at 10 % and 5 % battery</td></tr>
-        <tr><td>sevfetch</td><td>system info</td></tr>
-        <tr><td>sevconf</td><td>every setting from the shell: <code>list</code>, <code>get</code>, <code>set</code>, <code>diff</code>, <code>undo</code></td></tr>
-        <tr><td>sevsettings</td><td>every setting in a window <kbd>super + ,</kbd></td></tr>
-        <tr><td>sevface</td><td>Sev, with what he sees and what he can do</td></tr>
-        <tr><td>sevtheme</td><td>switch, save and restore colour themes</td></tr>
-        <tr><td>sevsnap</td><td>snapshots on btrfs, also in the boot menu; <code>sev rollback</code> goes back</td></tr>
-        <tr><td>sevpkg</td><td>search, install and remove packages <kbd>super + shift + a</kbd></td></tr>
-        <tr><td>sevdisplay</td><td>arrange screens, saved per profile <kbd>super + shift + p</kbd></td></tr>
-        <tr><td>sevwin</td><td>switch windows across workspaces <kbd>alt + tab</kbd></td></tr>
-        <tr><td>sevdrop</td><td>a dropdown terminal that keeps its session <kbd>super + alt + t</kbd></td></tr>
-        <tr><td>sevclip</td><td>clipboard history <kbd>super + shift + v</kbd></td></tr>
-        <tr><td>sevnight</td><td>night light <kbd>super + shift + n</kbd></td></tr>
-        <tr><td>sevrec</td><td>record the screen <kbd>super + shift + r</kbd></td></tr>
-        <tr><td>sevbench</td><td>measure memory, disk and boot time the same way every time</td></tr>
-        <tr><td>sev doctor</td><td>look the system over and say what is wrong</td></tr>
-      </table>
-    </div>
-  </section>
-
-  <section aria-labelledby="n">
-    <h2 id="n">new in 0.9.0</h2>
-    <div class="soon col">
-      <ul class="plain">
-        <li><b>A way back from the boot menu.</b> On btrfs every update is preceded by a snapshot, and the newest three can be started like any other system. Keep one with <code>sev rollback</code>, or restart and leave it.</li>
-        <li><b>A bar you put together yourself.</b> Load, clock speed, network speed, free memory, time left, watts, what is playing: each reading is a button in the settings window.</li>
-        <li><b>Glass.</b> The bar, terminals and menus can turn translucent over a gradient painted from the theme. One setting, off by default.</li>
-        <li><b>Themes reach everything</b>, including the terminals that are already open.</li>
-        <li><b>Updates reach your files.</b> Defaults you never touched move along with an update; what you edited is left alone.</li>
-        <li><b>Every key for one window</b> <kbd>super + f12</kbd>, for virtual machines and remote desktops.</li>
+<section id="sevs">
+  <div class="split">
+    <pre class="face" id="face" aria-hidden="true">      .
+   .(<span id="eyes">-  -</span>)
+    (____)
+<u>  ‾‾‾‾‾‾‾‾‾‾</u></pre>
+    <div>
+      <h2>Sev keeps an eye on things</h2>
+      <p>He sits at the left end of the bar and says nothing. You see how the machine is doing from his face, and a click tells you why.</p>
+      <ul class="moods" id="moods">
+        <li><button type="button" data-e="-  -" aria-pressed="true"><code>-  -</code><span>All quiet</span></button></li>
+        <li><button type="button" data-e="o  o" aria-pressed="false"><code>o  o</code><span>Updates are waiting</span></button></li>
+        <li><button type="button" data-e="°  °" aria-pressed="false"><code>°  °</code><span>A service failed, or the disk is nearly full</span></button></li>
+        <li><button type="button" data-e="^  ^" aria-pressed="false"><code>^  ^</code><span>You ran <code>sev pet</code></span></button></li>
       </ul>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section id="hardware" aria-labelledby="h">
-    <h2 id="h">hardware</h2>
-    <div class="two">
-      <ul class="plain">
-        <li class="yes">Any x86-64 CPU, baseline v1</li>
-        <li class="yes">AMD and Intel graphics via Mesa</li>
-        <li class="yes">UEFI (Secure Boot off) or legacy BIOS</li>
-        <li class="yes">4 GB RAM recommended, 20 GB disk recommended (12 GB minimum)</li>
-        <li class="no">Nvidia is not supported</li>
-      </ul>
-      <div>
-        <p style="margin-top:0">Tested on a ThinkPad T440p (Intel HD 4600) and an AMD A10-6700 desktop (Radeon HD 8670D). Older AMD cards such as the HD 8670D run without Vulkan; that is a limit of the hardware.</p>
-        <p><a href="https://github.com/getseverianos/severianos/blob/main/docs/hardware.md">Tested machines</a> · <a href="https://github.com/getseverianos/severianos/blob/main/docs/known-issues.md">Known issues</a></p>
-      </div>
+<section id="files">
+  <div class="split">
+    <div class="say">
+      <h2>One place for settings, and your files stay yours</h2>
+      <p>120 settings live in one searchable window and in one short text file. The configuration of Sway, the bar, the terminal, the menus and GTK is generated from them.</p>
+      <p>A file you edited by hand is left alone. Files you never touched move along with updates, so a year-old install does not look a year old.</p>
     </div>
-  </section>
+<pre class="term"><i>●</i> <s>~</s> sevconf set look.accent 7f9a65
+  look.accent = 7f9a65
+  wrote ~/.config/sway/config.d/50-severian.conf
+  wrote ~/.config/fuzzel/fuzzel.ini
+  wrote ~/.config/waybar/style.css
+  <s>…</s>
+  Sway reloaded
+  repainted 3 open terminals
+<i>●</i> <s>~</s> sevconf undo</pre>
+  </div>
+</section>
 
-  <section id="install" aria-labelledby="i">
-    <h2 id="i">install</h2>
-    <div class="two">
-      <ol class="steps">
-        <li>Download the ISO and its checksum from the <a href="https://github.com/getseverianos/severianos/releases/latest">latest release</a>.</li>
-        <li>Check the download, then write it to a USB stick.</li>
-        <li>Boot from the stick. The live system is a full SeverianOS desktop.</li>
-        <li>Press Super+D and choose <b>Install SeverianOS</b>.</li>
-      </ol>
-      <div>
-<pre><span class="c"># check the download</span>
-sha256sum -c severianos-*-x86_64.iso.sha256
+<section id="has">
+  <h2>What is on it</h2>
+  <div class="has">
+    <div><h3>The desktop</h3><p>Sway, Waybar, foot, fuzzel, mako and swaylock. Alt+Tab goes to any window on any workspace, and Super+Alt+T drops a terminal down from the top edge.</p></div>
+    <div><h3>A calmer Firefox</h3><p>Telemetry, studies, Pocket and sponsored tiles are switched off, and the start page is a local file.</p></div>
+    <div><h3>Files that open</h3><p>Thumbnails, archives, PDFs, video and images work on the first double-click.</p></div>
+    <div><h3>Glass, if you like it</h3><p>One setting lets the gradient through the bar, the terminals and the menus. It is off until you ask for it.</p></div>
+    <div><h3>Little memory</h3><p>A fresh install of 0.9.0 uses 587 MiB after login, measured in a virtual machine with one terminal open. <code>sevbench</code> tells you your own number.</p></div>
+    <div><h3>Encryption</h3><p>The installer offers LUKS2 for the whole disk on UEFI machines.</p></div>
+  </div>
+  <details>
+    <summary>All the small tools</summary>
+    <dl>
+      <div><dt>sevsettings</dt><dd>every setting in a window <kbd>Super+,</kbd></dd></div>
+      <div><dt>sevhelp</dt><dd>all shortcuts, read from your own configuration <kbd>Super+F1</kbd></dd></div>
+      <div><dt>sevupdate</dt><dd>updates, with Arch news and a snapshot first</dd></div>
+      <div><dt>sevsnap</dt><dd>the snapshots themselves</dd></div>
+      <div><dt>sevtheme</dt><dd>switch, save and restore themes</dd></div>
+      <div><dt>sevwin</dt><dd>pick a window <kbd>Alt+Tab</kbd></dd></div>
+      <div><dt>sevdrop</dt><dd>the terminal that drops down <kbd>Super+Alt+T</kbd></dd></div>
+      <div><dt>sevpkg</dt><dd>search, install and remove packages <kbd>Super+Shift+A</kbd></dd></div>
+      <div><dt>sevdisplay</dt><dd>arrange screens and remember the layout <kbd>Super+Shift+P</kbd></dd></div>
+      <div><dt>sevclip</dt><dd>clipboard history <kbd>Super+Shift+V</kbd></dd></div>
+      <div><dt>sevnight</dt><dd>night light <kbd>Super+Shift+N</kbd></dd></div>
+      <div><dt>sevrec</dt><dd>record the screen <kbd>Super+Shift+R</kbd></dd></div>
+      <div><dt>sevshot</dt><dd>screenshots <kbd>Super+Print</kbd></dd></div>
+      <div><dt>sevkeyboard</dt><dd>keyboard layout <kbd>Super+F2</kbd></dd></div>
+      <div><dt>sevpower</dt><dd>lock, log out, restart, switch off <kbd>Super+Shift+E</kbd></dd></div>
+      <div><dt>sevconf</dt><dd>every setting from a terminal</dd></div>
+      <div><dt>sevconfig</dt><dd>compare your files with the defaults, or take ours back</dd></div>
+      <div><dt>sevbench</dt><dd>memory, disk and boot time, measured the same way each time</dd></div>
+      <div><dt>sev doctor</dt><dd>looks the system over and says what is wrong</dd></div>
+    </dl>
+  </details>
+</section>
 
-<span class="c"># write it to a stick (replace sdX!)</span>
-sudo dd if=severianos-*-x86_64.iso of=/dev/sdX \
-  bs=4M status=progress oflag=sync</pre>
-        <p class="note">Signature check with gpg: see the release notes. <a href="https://github.com/getseverianos/severianos/blob/main/docs/getting-started.md">Getting started</a></p>
-      </div>
-    </div>
-  </section>
+<section id="limits">
+  <h2>Before you download it</h2>
+  <dl>
+    <div><dt>Processor</dt><dd>Any 64-bit x86. AVX2 is not needed.</dd></div>
+    <div><dt>Graphics</dt><dd>AMD and Intel. Nvidia is not supported: Sway and its drivers do not get along.</dd></div>
+    <div><dt>Memory and disk</dt><dd>4 GB and 20 GB are comfortable. The installer wants at least 12 GB of disk.</dd></div>
+    <div><dt>Installing</dt><dd>The installer takes a whole disk and needs a network. There is no dual boot.</dd></div>
+    <div><dt>Firmware</dt><dd>UEFI with Secure Boot switched off, or legacy BIOS.</dd></div>
+    <div><dt>How far along</dt><dd>0.9. It is in daily use, but only a few machines have run it. If it does not start on yours, <a href="https://github.com/getseverianos/severianos/issues">tell us</a> what <code>sev hw</code> says.</dd></div>
+  </dl>
+  <p class="under"><a href="https://github.com/getseverianos/severianos/blob/main/docs/hardware.md">Tested machines</a> and <a href="https://github.com/getseverianos/severianos/blob/main/docs/known-issues.md">known issues</a></p>
+</section>
 
-  <section aria-labelledby="s">
-    <h2 id="s">the first terminal</h2>
-    <figure class="shot col">
-      <img src="img/sevfetch.jpg" alt="sevfetch in the foot terminal, showing SeverianOS, the kernel, Intel Core i5-4300M and memory use" width="1920" height="1080" loading="lazy">
-      <figcaption>sevfetch greets you once per session</figcaption>
-    </figure>
-  </section>
+<section id="install">
+  <h2>Install it</h2>
+  <div class="split">
+    <ol>
+      <li>Download the ISO and the <code>.sha256</code> file from the <a href="https://github.com/getseverianos/severianos/releases/latest">latest release</a>.</li>
+      <li>Check it and write it to a USB stick. This erases the stick.</li>
+      <li>Start from the stick. What comes up is the whole desktop.</li>
+      <li>Press Super+D and choose Install SeverianOS. Take btrfs if you want the snapshots.</li>
+    </ol>
+<pre class="term"><s># is the download complete?</s>
+sha256sum -c severianos-*.iso.sha256
+
+<s># which disk is the stick?</s>
+lsblk -o NAME,SIZE,MODEL,TRAN
+
+<s># write it, with your stick in place of sdX</s>
+sudo dd if=severianos-0.9.0-x86_64.iso of=/dev/sdX \
+  bs=4M oflag=direct conv=fsync status=progress</pre>
+  </div>
+  <p class="under">Then: <a href="https://github.com/getseverianos/severianos/blob/main/docs/getting-started.md">the first steps</a></p>
+</section>
+
 </main>
 
-<footer>
-  <div class="wrap">
-    <span>SeverianOS · GPL-3.0 · the name and the old sun nod to Gene Wolfe's <i>The Book of the New Sun</i></span>
-    <span>Not affiliated with or endorsed by Arch Linux. Please report issues <a href="https://github.com/getseverianos/severianos/issues">on GitHub</a>, not on the Arch forums.</span>
-  </div>
-</footer>
+<footer><div class="wrap">
+  <p>SeverianOS is free software under the GPL-3.0. The name, the old sun and the colour fuligin come from Gene Wolfe's <i>The Book of the New Sun</i>.</p>
+  <p>It is based on Arch Linux but not affiliated with it. Please <a href="https://github.com/getseverianos/severianos/issues">report problems here</a> and not in the Arch forums.</p>
+</div></footer>
 
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var all = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+  var press = function (group, one) { group.forEach(function (b) { b.setAttribute("aria-pressed", b === one); }); };
+
+  /* the clock in the bar, in the format the bar uses */
+  function tick() {
+    var d = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    $("#clock").textContent = d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" }).replace(",", "") + "  " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  tick(); setInterval(tick, 15000);
+
+  /* themes */
+  var themes = $("#themes"), tb = all("button", themes), shot = $("#screen");
+  themes.hidden = false;
+  $("#weartext").textContent = "Pick a theme and this page changes the way the desktop does. There, open terminals change at once and GTK programs when they next start.";
+  function wear(b) {
+    var t = b.dataset.t, src = "img/desktop-" + t + ".jpg", pre = new Image();
+    document.documentElement.dataset.theme = t; press(tb, b);
+    pre.onload = function () { if (document.documentElement.dataset.theme === t) shot.src = src; };
+    pre.src = src;
+    try { localStorage.setItem("theme", t); } catch (e) {}
+  }
+  tb.forEach(function (b) { b.addEventListener("click", function () { wear(b); }); });
+  try { var saved = localStorage.getItem("theme"); tb.forEach(function (b) { if (b.dataset.t === saved && saved !== "fuligin") wear(b); }); } catch (e) {}
+
+  /* the bar */
+  var S = {
+    cpu: { say: "Processor", label: "cpu", on: ["percent"], w: { percent: "16%", graph: "▂", load: "3.63", freq: "2.6GHz" } },
+    ram: { say: "Memory", label: "ram", on: ["percent"], w: { percent: "50%", graph: "▄", used: "3.9G", free: "3.7G free", swap: "<s>swap</s> 0.7G" } },
+    disk: { say: "Disk", label: "disk", on: [], w: { percent: "25%", used: "55GiB", free: "165GiB free", total: "of 220GiB" } },
+    net: { say: "Network", label: "wlan", on: ["signal"], w: { signal: "61%", name: "attic", ip: "192.168.1.20", down: "↓1.2MB/s", up: "↑84.0kB/s" } },
+    battery: { say: "Battery", label: "bat", on: ["percent"], w: { percent: "82%", time: "3:10", power: "9.4W", health: "<s>health</s> 91%" } }
+  };
+  function draw() {
+    $("#demobar").innerHTML = Object.keys(S).filter(function (k) { return S[k].on.length; }).map(function (k) {
+      return "<span><s>" + S[k].label + "</s> " + Object.keys(S[k].w).filter(function (x) { return S[k].on.indexOf(x) >= 0; }).map(function (x) { return S[k].w[x]; }).join(" ") + "</span>";
+    }).join("") || "<span><s>nothing left to show</s></span>";
+  }
+  Object.keys(S).forEach(function (k) {
+    var li = document.createElement("li"), box = document.createElement("div"), name = document.createElement("span");
+    name.textContent = S[k].say; name.id = "p-" + k; box.setAttribute("role", "group"); box.setAttribute("aria-labelledby", name.id);
+    Object.keys(S[k].w).forEach(function (x) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = x; b.setAttribute("aria-pressed", S[k].on.indexOf(x) >= 0);
+      b.addEventListener("click", function () {
+        var i = S[k].on.indexOf(x); if (i >= 0) S[k].on.splice(i, 1); else S[k].on.push(x);
+        b.setAttribute("aria-pressed", i < 0); draw();
+      });
+      box.appendChild(b);
+    });
+    li.appendChild(name); li.appendChild(box); $("#picks").appendChild(li);
+  });
+  draw();
+
+  /* Sev: he takes on whatever you point at, and blinks when clicked */
+  var eyes = $("#eyes"), mb = all("#moods button"), sev = $("#sev"), now = "-  -";
+  function look(e) { eyes.textContent = e; }
+  mb.forEach(function (b) {
+    b.addEventListener("mouseenter", function () { look(b.dataset.e); });
+    b.addEventListener("mouseleave", function () { look(now); });
+    b.addEventListener("click", function () { now = b.dataset.e; press(mb, b); look(now); sev.textContent = "(" + now + ")"; });
+  });
+  sev.addEventListener("click", function () { sev.textContent = "(—  —)"; setTimeout(function () { sev.textContent = "(" + now + ")"; }, 180); });
+
+  /* the workspace you are on */
+  var links = all(".top a[href^='#']");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (a) { if (a.hash === "#" + e.target.id) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); }); });
+    }, { rootMargin: "-45% 0px -50% 0px" });
+    all("section[id]").forEach(function (s) { io.observe(s); });
+  }
+})();
+</script>
 </body>
 </html>

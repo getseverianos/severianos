@@ -1,149 +1,141 @@
 # SeverianOS
 
-**A quiet Sway desktop, based on Arch Linux.**
+Arch Linux with a Sway desktop that is already set up.
 
-SeverianOS boots into a finished Sway desktop. One palette, *Fuligin*, runs
-from the boot menu through the login screen and the desktop to the shell
-prompt: near-black with a single ember accent. Nothing in it needs AVX2, so a
-ten-year-old desktop runs the same system a current laptop does.
+![The desktop on a ThinkPad T440p, with three tiled terminals and the bar on top](docs/screenshots/desktop.jpg)
 
-It is small on purpose:
+Sway, the bar, the launcher, the terminal, the browser and the login screen
+belong together from the first boot. It is built on a ThinkPad from 2013, for
+machines with AMD or Intel graphics.
 
-| measured on a ThinkPad T440p (i5-4300M, 8 GB) | |
-|---|---|
-| memory in use after login (one terminal, nothing else) | **570–700 MB** |
-
-Every new feature has to justify its weight against that number. `sevbench`
-measures it on your own machine the same way every time, so you can check,
-and it measures the disk too. The disk figure is not quoted here: the one
-that used to be was measured on 0.1.0 and has not been true for a month.
-
-![The two ends of the bar: Sev and the workspaces on the left, the readings on the right, with quiet labels and bright values](docs/screenshots/bar.png)
-
-<p align="center">
-  <img src="docs/screenshots/settings-search.png" width="49%" alt="The settings window with a search for 'swap', showing two kernel tuning settings">
-  <img src="docs/screenshots/settings-themes.png" width="49%" alt="The settings window showing four themes and the screen arrangement">
-</p>
-
-<p align="center"><em>Every setting in one window, searchable. Screens are
-arranged by dragging them.</em></p>
-
-Website: <https://getseverianos.github.io/severianos/>
+[Website](https://getseverianos.github.io/severianos/) ·
+[Download](https://github.com/getseverianos/severianos/releases/latest) ·
+[First steps](docs/getting-started.md) ·
+[Known issues](docs/known-issues.md)
 
 > SeverianOS is not affiliated with or endorsed by Arch Linux.
-> Please report SeverianOS issues here, not on the Arch forums or bug tracker.
+> Please report problems here, not on the Arch forums or bug tracker.
 
-## What you get
+## What makes it different
 
-- **Sway**, preconfigured, with Waybar, foot, fuzzel, mako, swaylock and swayidle
-- Thumbnails in the file manager, "extract here" on an archive, emoji that are
-  emoji, PDFs in zathura rather than a browser, and a text file that opens when
-  you click it
-- **sevbrowser**, Firefox with telemetry, studies, Pocket and sponsored content
-  switched off, a local start page and lean defaults (check: `about:policies`)
-- **greetd + tuigreet** login, **PipeWire** audio, **NetworkManager** (iwd),
-  **Bluetooth**, **power profiles**
-- **zram** swap and **systemd-oomd**, so low-memory machines stay responsive
-- **Settings** live in two TOML files, and every config file is generated
-  from them against one schema. A file you edited by hand is never
-  overwritten behind your back
-- **A settings window** built from that same schema, so a new setting appears
-  in it without anyone adding it. Colours, fonts, gaps, notifications, idle,
-  power, kernel tuning and the screen layout are all in there
-- **Four themes.** Switching one repaints the bar, menus, terminal, GTK apps
-  and the text console at once, because the colours come from one place
-- **A bar you put together yourself.** Load, clock speed, network speed, free
-  memory, watts, what is playing: each reading is a button in the settings
-- **Glass, if you like it.** One setting makes the bar, terminals and menus
-  translucent over a gradient that follows the theme. It needs no other
-  compositor and is off until you ask for it
-- **Sev**, the face at the left end of the bar. He changes expression when a
-  service fails, the disk fills or updates are waiting, and says nothing
-  otherwise. Click him and he gets big: what he sees, and the handful of
-  things he can do about it
-- **Snapshots before every update** on btrfs, and they are in the boot menu:
-  if an update breaks the desktop, start yesterday's system instead
-- **systemd-boot** on UEFI, GRUB on legacy BIOS, optional full-disk encryption
-- **Signed updates** from the SeverianOS repository, on top of Arch Linux
-- Small tools of its own:
+**If an update goes wrong, you start yesterday.** On btrfs, `sevupdate` takes a
+snapshot first, and the newest three are in the boot menu. The desktop comes up
+as it was. `sev rollback` keeps it, a restart leaves it.
 
-  | tool          | does                                                   |
-  |---------------|--------------------------------------------------------|
-  | `sev`         | how the system is doing, in a terminal                 |
-  | `sevface`     | Sev, large, with what he sees and what he can do       |
-  | `sevinstall`  | the installer (ext4 or btrfs, optional encryption)     |
-  | `sevupdate`   | update the system, with a snapshot first on btrfs      |
-  | `sevconf`     | every setting: `list`, `get`, `set`, `diff`, `undo`    |
-  | `sevsettings` | every setting in a window (Super+Comma)                |
-  | `sevtheme`    | switch, save and restore colour themes                 |
-  | `sevwin`      | switch windows across workspaces (Alt+Tab)             |
-  | `sevconfig`   | compare your configs with the defaults, restore them   |
-  | `sevsnap`     | snapshots on btrfs; `sev rollback` goes back           |
-  | `sevpkg`      | search, install and remove packages (Super+Shift+A)    |
-  | `sevdisplay`  | arrange screens, saved per profile (Super+Shift+P)     |
-  | `sevdirs`     | keep the home folders English, repair an older install |
-  | `sevclip`     | clipboard history (Super+Shift+V)                      |
-  | `sevnight`    | night light, automatic or always (Super+Shift+N)        |
-  | `sevrec`      | record the screen (Super+Shift+R)                      |
-  | `sevosd`      | the volume, brightness and playback display            |
-  | `sevbench`    | measure memory, disk and boot time the same way        |
-  | `sevedit`     | open a text file in your terminal editor               |
-  | `sevwelcome`  | the short setup on the first login                     |
-  | `sevbrowser`  | the browser (Ctrl+B, also Super+Shift+B)               |
-  | `sevkeyboard` | pick a keyboard layout (Super+F2)                      |
-  | `sevhelp`     | the shortcuts, from your own config (Super+F1)         |
-  | `sevpower`    | lock · log out · reboot · power off (Super+Shift+E)    |
-  | `sevdrop`     | dropdown terminal that keeps running                   |
-  | `sevshot`     | screenshots to ~/Pictures/Screenshots (Super+Print)    |
-  | `sevbattery`  | warns at 10 % and 5 % battery                          |
-  | `sevfetch`    | system info                                            |
-  | `sevtemp`     | CPU temperature for the bar, hides implausible sensors |
+**One place for settings.** 120 of them live in one searchable window
+(Super+Comma) and in two short text files. The configuration of Sway, the bar,
+the terminal, the menus and GTK is generated from those:
 
-## Hardware
+```sh
+sevconf set look.accent 7f9a65        # one colour, everywhere
+sevconf set bar.net "signal down up"  # what the bar shows
+sevtheme apply ash                    # or a whole theme
+sevconf undo
+```
 
-- **CPU:** any x86-64 (baseline v1, no AVX2 needed)
-- **Graphics:** AMD and Intel via Mesa. **Nvidia is not supported.**
-- **Firmware:** UEFI recommended (Secure Boot off), legacy BIOS works
-- **Memory:** 4 GB recommended · **Disk:** 12 GB minimum, 20 GB+ recommended
-- Tested machines and details: [docs/hardware.md](docs/hardware.md)
-- Before you install, read [docs/known-issues.md](docs/known-issues.md)
+A file you edited by hand is never overwritten. A file you never touched moves
+along with updates.
+
+**Sev.** The face at the left end of the bar changes when a service fails, the
+disk fills up or updates are waiting. He never says a word unless you click him.
+
+![Sev and the workspaces at the left end of the bar, the readings at the right end](docs/screenshots/bar.png)
+
+**It stays small.** A fresh install of 0.9.0 uses 587 MiB after login, measured
+in a virtual machine with one terminal open. `sevbench` measures your own.
+
+## What is on it
+
+- Sway, Waybar, foot, fuzzel, mako, swaylock and swayidle
+- Four themes, and a translucent look if you turn it on (`look.glass`)
+- `sevbrowser`: Firefox without telemetry, studies, Pocket and sponsored tiles
+- Thunar with thumbnails and archives, mpv, imv, zathura
+- PipeWire, NetworkManager with iwd, Bluetooth, power profiles
+- zram swap and systemd-oomd for machines with little memory
+- systemd-boot on UEFI, GRUB on legacy BIOS, LUKS2 if you want it
+- Signed packages from our own repository, everything else from Arch
+
+<details>
+<summary>All the small tools</summary>
+
+| tool | what it does |
+|---|---|
+| `sev` | how the system is doing; also `sev doctor`, `clean`, `mem`, `tune` |
+| `sevface` | Sev at full size, with what he sees and what he can do |
+| `sevsettings` | every setting in a window (Super+Comma) |
+| `sevconf` | every setting from a terminal: `list`, `get`, `set`, `diff`, `undo` |
+| `sevconfig` | compares your files with the defaults, takes ours back if you ask |
+| `sevtheme` | switches, saves and restores themes |
+| `sevupdate` | updates, with Arch news and a snapshot first |
+| `sevsnap` | the snapshots; `sev rollback` goes back |
+| `sevhelp` | all shortcuts, read from your own configuration (Super+F1) |
+| `sevwin` | goes to any window on any workspace (Alt+Tab) |
+| `sevdrop` | a terminal that drops down and keeps running (Super+Alt+T) |
+| `sevpkg` | searches, installs and removes packages (Super+Shift+A) |
+| `sevdisplay` | arranges screens and remembers the layout (Super+Shift+P) |
+| `sevkeyboard` | keyboard layout (Super+F2) |
+| `sevclip` | clipboard history (Super+Shift+V) |
+| `sevnight` | night light (Super+Shift+N) |
+| `sevrec` | records the screen (Super+Shift+R) |
+| `sevshot` | screenshots to `~/Pictures/Screenshots` (Super+Print) |
+| `sevpower` | lock, log out, restart, switch off (Super+Shift+E) |
+| `sevbrowser` | the browser (Ctrl+B) |
+| `sevosd` | the display for volume, brightness and playback |
+| `sevbattery` | warns at 10 % and 5 % |
+| `sevtemp` | the temperature in the bar, without sensors that talk nonsense |
+| `sevbackdrop` | paints the gradient behind the glass |
+| `sevdirs` | keeps the home folders English |
+| `sevedit` | opens a text file in your terminal editor |
+| `sevfetch` | system info |
+| `sevbench` | memory, disk and boot time, measured the same way each time |
+| `sevwelcome` | the short setup on the first login |
+| `sevinstall` | the installer |
+
+</details>
+
+## Will it run on mine?
+
+- **Processor:** any 64-bit x86, AVX2 is not needed
+- **Graphics:** AMD and Intel. **Nvidia is not supported**
+- **Memory and disk:** 4 GB and 20 GB are comfortable, 12 GB of disk is the minimum
+- **Firmware:** UEFI with Secure Boot off, or legacy BIOS
+
+Few machines that are not ours have run it so far. The ones that have are in
+[docs/hardware.md](docs/hardware.md). If yours does or does not work, an issue
+with the output of `sev hw` helps a lot.
 
 ## Install
 
-1. Download the ISO from the releases page and check it
-   (`sha256sum -c severianos-*.iso.sha256`).
-2. Write it to a USB stick (all data on the stick is lost):
-   `sudo dd if=severianos-*.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress`
-3. In the firmware setup: **Secure Boot off**, boot mode **UEFI only**.
-4. Boot from the stick. The live desktop starts by itself.
-5. Super+D → **Install SeverianOS**. The installer erases the whole disk you pick.
+The installer takes a whole disk and needs a network. There is no dual boot.
 
-Try the installer without touching anything: `sevinstall --dry-run`.
-First steps after installing: [docs/getting-started.md](docs/getting-started.md).
+1. Download the ISO and its `.sha256` from the
+   [latest release](https://github.com/getseverianos/severianos/releases/latest)
+   and check it: `sha256sum -c severianos-*.iso.sha256`
+2. Find your USB stick with `lsblk -o NAME,SIZE,MODEL,TRAN` and write the ISO to
+   it. This erases the stick:
+   `sudo dd if=severianos-0.9.0-x86_64.iso of=/dev/sdX bs=4M oflag=direct conv=fsync status=progress`
+3. Switch Secure Boot off and start from the stick. The live system is the whole
+   desktop, so look around first.
+4. Super+D, then **Install SeverianOS**. Take btrfs if you want the snapshots.
+
+`sevinstall --dry-run` asks everything and changes nothing.
 
 ## Build it yourself
 
 On an Arch-based system with `archiso` and `base-devel`:
 
 ```sh
-./build.sh all          # packages → local repo → ISO
-scripts/vm.sh live      # boot it in QEMU
+./build.sh all          # packages, local repository, checks, ISO
+scripts/vm.sh live      # start it in QEMU
 ```
 
-See [docs/building.md](docs/building.md) and [docs/publishing.md](docs/publishing.md).
-
-## Layout
-
-```
-packages/   PKGBUILDs: severian-keyring, -branding, -config, -tools,
-            -browser, -desktop, -installer
-iso/        archiso profile of the live medium
-docs/       getting started, known issues, hardware, design, building, publishing
-scripts/    vm.sh – test in QEMU/KVM
-build.sh    one script for everything
-config.sh   signing key, repo URL, output paths
-VERSION     the release version
-```
+| | |
+|---|---|
+| `packages/` | what an installed system gets: configuration, tools, installer, look |
+| `iso/` | the archiso profile of the live system |
+| `docs/` | [building](docs/building.md), [publishing](docs/publishing.md), [design](docs/design.md), [hardware](docs/hardware.md) |
+| `site/` | the website |
+| `build.sh` | does everything; `./build.sh verify` checks what goes out |
 
 ## Security
 
@@ -153,6 +145,7 @@ How to report a vulnerability: [SECURITY.md](SECURITY.md).
 
 ## License
 
-Code: GPL-3.0-or-later (see [LICENSE](LICENSE)).
-Artwork (logo, wallpaper, boot splash): CC-BY-SA-4.0 (see [LICENSE-ASSETS.md](LICENSE-ASSETS.md)).
-The name and the Fuligin palette nod to Gene Wolfe's *The Book of the New Sun*.
+Code: GPL-3.0-or-later ([LICENSE](LICENSE)). Logo, wallpaper and boot splash:
+CC-BY-SA-4.0 ([LICENSE-ASSETS.md](LICENSE-ASSETS.md)). Fonts on the website: OFL.
+
+The name and the colour fuligin come from Gene Wolfe's *The Book of the New Sun*.

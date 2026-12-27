@@ -2,7 +2,7 @@
 # Meta package: installing this turns a base system into SeverianOS.
 pkgname=severian-desktop
 pkgver=0.1.0
-pkgrel=10
+pkgrel=11
 pkgdesc='SeverianOS desktop: Sway with everything needed for daily use'
 arch=('any')
 url='https://github.com/getseverianos'
@@ -49,6 +49,9 @@ depends=(
     'zram-generator' 'pacman-contrib' 'power-profiles-daemon'
     # Look
     'ttf-jetbrains-mono' 'noto-fonts' 'ttf-dejavu' 'adwaita-icon-theme'
+    # GTK 3 has no dark Adwaita by name and no colours one could set. This one
+    # has both, so file dialogs and Thunar wear the theme as well.
+    'adw-gtk-theme'
     # Without this every emoji on every page is an empty box
     'noto-fonts-emoji'
 )

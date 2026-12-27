@@ -50,6 +50,15 @@ AREAS = [
 
 # Appearance alone holds forty-two settings, so it is cut into groups. The
 # rules are patterns, not a list of keys, for the same reason as above.
+# Module names as people would say them, for the order of the bar
+MODULES = {
+    "custom/sev": "Sev", "sway/workspaces": "workspaces", "sway/mode": "mode",
+    "sway/window": "window title", "custom/updates": "updates",
+    "custom/temp": "temperature", "sway/language": "layout",
+    "pulseaudio": "volume", "backlight": "brightness", "mpris": "media",
+    "power-profiles-daemon": "power profile", "idle_inhibitor": "awake",
+}
+
 SUBGROUPS = {
     "bar": [
         ("Readings", lambda s: s.type.startswith("set:")),
@@ -225,12 +234,7 @@ def unquote(v):
     v = v.strip()
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
         return v[1:-1]
-    if v.startswith("[") and v.endswith("]"):          # a list, shown as text
-        inner = v[1:-1].strip()
-        if not inner:
-            return ""
-        return ", ".join(unquote(p) for p in inner.split(","))
-    return v
+    return v          # a list stays the list sevconf will take back
 
 
 def effective_values():
@@ -497,6 +501,7 @@ def run_gui():
 
         undo = Gtk.Button(label="default")
         undo.get_style_context().add_class("sundo")
+        undo.set_valign(Gtk.Align.CENTER)
         undo.set_tooltip_text("back to %s" % s.default)
 
         def on_undo(_b):
@@ -683,7 +688,74 @@ def run_gui():
 
             return box, setter
 
-        # string, list
+        if t == "list":
+            # What stands in it, in order. A click on one offers where it can
+            # go: one step either way, or into a neighbouring list.
+            w = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE,
+                            max_children_per_line=6, column_spacing=4,
+                            row_spacing=4)
+            w.set_size_request(430, -1)
+            stem = s.key.rsplit("_", 1)[0] + "_"
+            siblings = [o for o in settings if o.type == "list"
+                        and o.key.startswith(stem) and o.key != s.key]
+
+            def items(o):
+                try:
+                    return [str(i) for i in json.loads(o.value)]
+                except ValueError:
+                    return []
+
+            def put(o, values):
+                o.value = json.dumps(values)
+                queue(o.key, o.value)
+                for fn in refreshers:
+                    fn()
+
+            def step(name, by):
+                now = items(s)
+                i = now.index(name)
+                j = max(0, min(len(now) - 1, i + by))
+                now.insert(j, now.pop(i))
+                put(s, now)
+
+            def move(name, to):
+                put(s, [i for i in items(s) if i != name])
+                put(to, items(to) + [name])
+
+            def chip(name):
+                b = Gtk.MenuButton(label=MODULES.get(name, name.split("/")[-1]))
+                pop = Gtk.Popover()
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                box.set_border_width(8)
+                choices = [("earlier", lambda: step(name, -1)),
+                           ("later", lambda: step(name, 1))]
+                choices += [("to " + o.key[len(stem):], lambda o=o: move(name, o))
+                            for o in siblings]
+                for text, act in choices:
+                    c = Gtk.Button(label=text)
+                    c.connect("clicked", lambda _b, a=act: (pop.popdown(),
+                                                            GLib.idle_add(lambda: a() and False)))
+                    box.pack_start(c, False, False, 0)
+                box.show_all()
+                pop.add(box)
+                b.set_popover(pop)
+                return b
+
+            shown = [None]
+
+            def setter(v):
+                if shown[0] == v:
+                    return
+                shown[0] = v
+                for c in w.get_children():
+                    c.destroy()
+                for name in items(s):
+                    w.add(chip(name))
+                w.show_all()
+
+            return w, setter
+
+        # string
         w = Gtk.Entry()
         w.set_width_chars(22)
         guard = [False]
@@ -1293,6 +1365,7 @@ def apply_css(Gtk, Gdk, by_key):
                                           color: #%(bright)s; }
     button:checked { background-color: #%(accent)s; color: #%(bright)s; }
     .sheader entry { min-height: 26px; }
+    popover, popover.background { background: #%(surface)s; border-color: #%(muted2)s; }
     selection { background-color: #%(accent)s; color: #%(bright)s; }
     switch { background-image: none; background-color: #%(surface2)s;
              border: 1px solid #%(muted2)s; }

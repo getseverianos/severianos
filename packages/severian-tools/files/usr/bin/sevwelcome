@@ -1,26 +1,13 @@
 #!/usr/bin/env bash
 # sevwelcome — first start of SeverianOS
-#   sevwelcome            (autostart) theme once; live: a hint; installed: the
-#                         first-start window once
+#   sevwelcome            (autostart) tell GTK the theme; live: a hint;
+#                         installed: the first-start window once
 #   sevwelcome --setup    the first-start window (also: sev welcome)
 #   sevwelcome --hw       hardware check only
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/severian
 live=0; [[ -d /run/archiso ]] && live=1
 e=$'\e[31m'; b=$'\e[33m'; g=$'\e[32m'; m=$'\e[90m'; r=$'\e[0m'
-
-theme_once() {
-    # Once per user: tell GTK 4 / portal-aware apps (Firefox too) to prefer dark
-    if [[ ! -e $state/theme && -n ${WAYLAND_DISPLAY:-} ]] && command -v gsettings >/dev/null; then
-        mkdir -p "$state"
-        gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null
-        gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' 2>/dev/null
-        gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' 2>/dev/null
-        gsettings set org.gnome.desktop.interface cursor-theme 'Adwaita' 2>/dev/null
-        gsettings set org.gnome.desktop.interface font-name 'Noto Sans 10' 2>/dev/null
-        touch "$state/theme"
-    fi
-}
 
 # --- hardware check --------------------------------------------------------
 hw() {
@@ -103,7 +90,8 @@ case ${1:-} in
     --hw)    printf '\n'; hw; exit ;;
 esac
 
-theme_once
+# GTK programs learn the theme, the font and the cursor from the session
+command -v sevconf >/dev/null && sevconf sync-gtk
 if snap=$(sevsnap current 2>/dev/null); then
     sleep 2
     notify-send -a SeverianOS -t 0 "You are in a snapshot" \

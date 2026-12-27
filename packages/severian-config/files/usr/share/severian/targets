@@ -1,6 +1,6 @@
 # SeverianOS · where generated files go
 #   template | destination | scope | reload | shipped default (machine targets)
-# ~ is the user's home. reload: sway, waybar, mako, foot, idle, night, logind, sysctl,
+# ~ is the user's home. reload: sway, waybar, mako, foot, gtk, idle, night, logind, sysctl,
 #   udev, none. The fifth column says where the package's own copy lives, so
 #   verify-defaults can prove the two agree.
 sway.conf            | ~/.config/sway/config.d/50-severian.conf | user   | sway
@@ -13,8 +13,10 @@ waybar.config.jsonc  | ~/.config/waybar/config.jsonc            | user   | wayba
 waybar.style.css     | ~/.config/waybar/style.css               | user   | waybar
 fontconfig.xml       | ~/.config/fontconfig/fonts.conf          | user   | none
 zathurarc            | ~/.config/zathura/zathurarc              | user   | none
-gtk3.ini             | ~/.config/gtk-3.0/settings.ini           | user   | none
-gtk4.ini             | ~/.config/gtk-4.0/settings.ini           | user   | none
+gtk3.ini             | ~/.config/gtk-3.0/settings.ini           | user   | gtk
+gtk4.ini             | ~/.config/gtk-4.0/settings.ini           | user   | gtk
+gtk3.css             | ~/.config/gtk-3.0/gtk.css                | user   | gtk
+gtk4.css             | ~/.config/gtk-4.0/gtk.css                | user   | gtk
 sev.conf             | ~/.config/sev/sev.conf                   | user   | waybar
 idle.conf            | ~/.config/sev/idle.conf                  | user   | idle
 night.conf           | ~/.config/sev/night.conf                 | user   | night

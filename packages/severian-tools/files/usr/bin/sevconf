@@ -707,6 +707,28 @@ repaint_terminals() {
     return 0
 }
 
+# On Wayland, GTK 3 takes its theme, icons, font and cursor from gsettings and
+# ignores its own settings.ini for them. So both have to say the same.
+sync_gtk() {
+    local s=org.gnome.desktop.interface k v changed=0
+    [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] && command -v gsettings >/dev/null || return 0
+    while IFS=$'\t' read -r k v; do
+        [[ $(gsettings get $s "$k" 2>/dev/null) == "$v" ]] && continue
+        gsettings set $s "$k" "$v" 2>/dev/null && changed=1
+    done <<< "color-scheme	'prefer-dark'
+gtk-theme	'$(value_of look.gtk_theme)'
+icon-theme	'$(value_of look.icon_theme)'
+cursor-theme	'$(value_of look.cursor_theme)'
+cursor-size	$(value_of look.cursor_size)
+font-name	'$(value_of look.ui_font) $(value_of look.ui_font_size)'"
+    if (( changed )) || [[ ${1:-} == css ]]; then
+        # the program behind every "open file" dialog runs all the time
+        systemctl --user try-restart xdg-desktop-portal-gtk.service 2>/dev/null
+        [[ ${1:-} == css ]] && say "GTK programs take the new look when they next start"
+    fi
+    return 0
+}
+
 do_reloads() {
     local kinds=" $* " out sway_reloaded=0
     if [[ $kinds == *" sway "* && -n ${SWAYSOCK:-} ]]; then
@@ -731,6 +753,7 @@ do_reloads() {
         pkill -USR2 -x waybar 2>/dev/null && say "the bar reloaded"
     fi
     [[ $kinds == *" foot "* ]] && repaint_terminals
+    [[ $kinds == *" gtk "* ]] && sync_gtk css
     if [[ $kinds == *" idle "* ]] && command -v sevidle >/dev/null; then
         pkill -x swayidle 2>/dev/null
         setsid -f sevidle >/dev/null 2>&1
@@ -798,7 +821,8 @@ cmd_undo() {
         fi
     done < "$GEN/prev.tsv"
     rm -f "$GEN/prev.tsv"
-    do_reloads sway waybar mako foot idle night
+    tmp=${tmp:-$(mktemp -d)}; build_map 0 > "$tmp/map"
+    do_reloads sway waybar mako foot gtk idle night
 }
 
 cmd_export() {
@@ -892,6 +916,7 @@ case ${1:-list} in
     set)             shift; cmd_set "$@" ;;
     unset)           shift; cmd_unset "$@" ;;
     diff)            cmd_diff ;;
+    sync-gtk)        tmp=$(mktemp -d); build_map 0 > "$tmp/map"; sync_gtk ;;   # at login
     apply)           shift || true; cmd_apply "${1:-}" ;;
     undo)            cmd_undo ;;
     export)          cmd_export ;;

@@ -53,7 +53,7 @@ look.term_alpha    | int    | 0  | user | terminal opacity in percent, 0 = follo
 look.float_alpha   | int    | 0  | user | dropdown and popup terminal opacity in percent, 0 = follow the glass
 look.notify_alpha  | int    | 0  | user | notification opacity in percent, 0 = follow the glass
 look.backdrop      | enum:auto,picture,gradient | auto | user | your picture or a gradient from the palette; auto = gradient with glass
-look.gtk_theme     | string | Adwaita-dark | user | GTK theme
+look.gtk_theme     | string | adw-gtk3-dark | user | GTK theme
 look.icon_theme    | string | Adwaita | user | icon theme
 look.cursor_theme  | string | Adwaita | user | cursor theme
 look.cursor_size   | int    | 24 | user | cursor size

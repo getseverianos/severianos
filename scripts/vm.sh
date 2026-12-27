@@ -46,7 +46,10 @@ args=(
 
 if [[ $fw == uefi ]]; then
     [[ -f $CODE ]] || { echo "edk2-ovmf missing: sudo pacman -S edk2-ovmf"; exit 1; }
-    [[ -f $VARS ]] || cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$VARS"
+    # The firmware remembers what it last started. After an install that is a
+    # disk the live run does not have, and it tries the network instead and
+    # sits there. So live and install begin with an empty memory.
+    [[ $mode == disk && -f $VARS ]] || cp /usr/share/edk2/x64/OVMF_VARS.4m.fd "$VARS"
     args+=(-drive "if=pflash,format=raw,unit=0,readonly=on,file=$CODE"
            -drive "if=pflash,format=raw,unit=1,file=$VARS")
 fi
