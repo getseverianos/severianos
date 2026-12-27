@@ -325,6 +325,31 @@ iso() {
     note "test it: scripts/vm.sh live   ·   install test: scripts/vm.sh install"
 }
 
+# A build that stops halfway leaves new packages next to the old database.
+# Uploaded like that, the checksums no longer fit and every new installation
+# fails, which happened once: signing one package failed, and publish went
+# ahead because it only looked for the database's own signature.
+_consistent() {
+    local p f want got bad=0 listed
+    listed=$(bsdtar -xOf "$REPO/severian.db.tar.zst" '*/desc' | awk '
+        /^%FILENAME%$/  { getline f }
+        /^%SHA256SUM%$/ { getline s; print f "\t" s }')
+    [[ -n $listed ]] || die "the repo database lists no packages – ./build.sh repo"
+    for p in "$REPO"/*.pkg.tar.zst; do
+        f=${p##*/}
+        want=$(awk -F'\t' -v f="$f" '$1 == f { print $2 }' <<< "$listed")
+        got=$(sha256sum "$p" | cut -d' ' -f1)
+        if [[ -z $want ]]; then note "$f is not in the database"; bad=1
+        elif [[ $want != "$got" ]]; then note "$f is not the file the database describes"; bad=1; fi
+        if [[ -n $GPG_KEY && ! -s $p.sig ]]; then note "$f is not signed"; bad=1; fi
+    done
+    while IFS=$'\t' read -r f _; do
+        [[ -f $REPO/$f ]] || { note "$f is in the database but was not built"; bad=1; }
+    done <<< "$listed"
+    (( bad == 0 )) || die "the last build did not finish, so nothing was uploaded – ./build.sh packages && ./build.sh repo"
+    ok "packages, signatures and database belong together"
+}
+
 publish() {
     verify
     step "Publishing the repo to github.com/$PUBLISH_REPO (release $PUBLISH_TAG)"
@@ -336,6 +361,7 @@ publish() {
     else
         note "publishing UNSIGNED packages"
     fi
+    _consistent
     gh repo view "$PUBLISH_REPO" >/dev/null 2>&1 || die "github.com/$PUBLISH_REPO does not exist – create it first (public)"
 
     # GitHub release assets cannot be symlinks, and pacman asks for "severian.db":
