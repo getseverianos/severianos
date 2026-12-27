@@ -36,6 +36,7 @@ TPL=$SHARE/templates
 SYSFILE=${SEVCONF_SYSFILE:-/etc/severian/system.toml}
 USRFILE=${XDG_CONFIG_HOME:-$HOME/.config}/severian/user.toml
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/severian
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}/severian
 GEN=$STATE/gen
 MANIFEST=$STATE/manifest
 SKEL=${SEVCONF_SKEL:-/etc/skel}
@@ -113,7 +114,7 @@ build_map() {
 # Keys the templates need in kernel units, worked out from the human ones in
 # the schema. A template only substitutes, so arithmetic belongs here.
 derive() {
-    awk -F'\t' '
+    awk -F'\t' -v datadir="$DATA" '
         { V[$1] = $2; print }
         END {
             if ("tune.dirty_mb" in V)
@@ -137,6 +138,7 @@ derive() {
                 print "look.anim_frames\t" frm[a]
                 print "look.anim_delay\t"  dly[a]
             }
+            if ("look.glass" in V) glass()
             if ("sev.size" in V) {
                 px["small"] = "11"; px["normal"] = "14"; px["large"] = "19"
                 print "sev.size_px\t" px[V["sev.size"]]
@@ -152,6 +154,64 @@ derive() {
             }
             if ("tune.nmi_watchdog" in V)
                 print "tune.nmi_watchdog_n\t" (V["tune.nmi_watchdog"] == "true" ? 1 : 0)
+        }
+
+        # look.glass, spelled out for programs that each want their opacity
+        # in another form. At "off" every one of these is what the files said
+        # before there was glass, byte for byte.
+        function pct(key, preset,   n) {
+            n = V[key] + 0
+            if (n <= 0) n = preset
+            return n > 100 ? 100 : (n < 10 ? 10 : n)   # never lose a surface
+        }
+        function hexa(n)   { return n >= 100 ? "" : sprintf("%02x", int(n * 2.55 + 0.5)) }
+        function dec(n)    { return n >= 100 ? "1.0" : sprintf("0.%02d", n) }
+        function nib(c)    { return index("0123456789abcdef", tolower(c)) - 1 }
+        function chan(h, i) { return nib(substr(h, i, 1)) * 16 + nib(substr(h, i + 1, 1)) }
+        function css(h, n) {
+            return n >= 100 ? "#" h : "rgba(" chan(h, 1) ", " chan(h, 3) ", " chan(h, 5) ", " dec(n) ")"
+        }
+        function glass(   g, on, bar, term, flt, note, menu, bd, own) {
+            g = V["look.glass"]; on = (g != "off")
+            bar  = pct("look.bar_alpha",    g == "full" ? 38 : g == "subtle" ? 65 : 100)
+            term = pct("look.term_alpha",   g == "full" ? 58 : g == "subtle" ? 80 : 100)
+            flt  = pct("look.float_alpha",  g == "full" ? 92 : g == "subtle" ? 96 : 100)
+            note = pct("look.notify_alpha", g == "full" ? 88 : g == "subtle" ? 94 : 100)
+            menu = V["look.menu_alpha"]
+            if (menu == "ee" && g == "full") menu = "e4"
+
+            print "look.bar_bg\t"    css(V["look.bg"], bar)
+            print "look.bar_edge\t"  (on ? css(V["look.text_bright"], g == "full" ? 18 : 12) : "#" V["look.line"])
+            print "look.bar_sheen\t" (on ? "background-image: linear-gradient(to bottom, " \
+                css(V["look.text_bright"], g == "full" ? 9 : 5) ", " css(V["look.text_bright"], 0) ");" : "")
+            print "look.hover_bg\t"  (on ? css(V["look.text_bright"], 10) : "#" V["look.surface"])
+            print "look.tip_bg\t"    css(V["look.bg"], on ? 94 : 100)
+            print "look.menu_a\t"    menu
+            # fuzzel puts the selection in place of the background, not on
+            # top of it: a faint one is a hole with foreign text in it.
+            print "look.menu_sel\t"  V["look.surface2"] (on ? "f4" : "ff")
+            print "look.menu_edge\t" V[on ? "look.muted2" : "look.line"] "ff"
+            print "look.notify_a\t"  hexa(note)
+            # foot.ini is what every terminal gets that floats, so it holds
+            # the dense value. Only the two keys that open a tiled one ask
+            # for more: getting this wrong then costs a little beauty, not
+            # the readability of a popup.
+            print "look.foot_alpha\t" (flt < 100 ? "alpha=" dec(flt) : "")
+            # What is muted was muted against a nearly black ground. On glass
+            # the ground is lighter, so it moves up a step: the labels in the
+            # bar, and "bright black", which is what comments are drawn in.
+            print "look.bar_label\t" V[on ? "look.muted3" : "look.muted"]
+            print "look.foot_dim\t"   V[g == "full" ? "look.muted3" : on ? "look.muted" : "look.muted2"]
+            print "look.term_args\t"  (V["apps.terminal"] ~ /^foot( |$)/ && term != flt \
+                                      ? " -o colors-dark.alpha=" dec(term) : "")
+
+            # A wallpaper you chose yourself always stays, unless you ask
+            # for the gradient by name.
+            bd = V["look.backdrop"]
+            own = V["look.wallpaper"] != "/usr/share/backgrounds/severian/fuligin.png"
+            print "look.backdrop_file\t" ((bd == "gradient" || (bd == "auto" && on && !own)) \
+                ? datadir "/backdrop-" V["look.bg"] "-" V["look.accent"] "-" V["look.gold"] ".png" \
+                : V["look.wallpaper"])
         }
     '
 }
@@ -219,6 +279,9 @@ render() {
             }
         }
         {
+            # a line that holds nothing but a placeholder goes away when its
+            # value is empty, so a setting can add a line and not only a word
+            lone = ($0 ~ /^[[:space:]]*\{\{[a-zA-Z0-9_.]+\}\}[[:space:]]*$/)
             out = ""; rest = $0
             while (match(rest, /\{\{[a-zA-Z0-9_.]+\}\}/)) {
                 key = substr(rest, RSTART + 2, RLENGTH - 4)
@@ -229,6 +292,7 @@ render() {
                 out = out substr(rest, 1, RSTART - 1) V[key]
                 rest = substr(rest, RSTART + RLENGTH)
             }
+            if (lone && out rest ~ /^[[:space:]]*$/) next
             print out rest
         }' "$template"
 }
@@ -405,11 +469,16 @@ cmd_apply() {
         stored=${dest//\//_}
         if [[ -e $dest ]]; then
             cp -a "$dest" "$GEN/prev/$stored"
-            printf '%s\t%s\t1\n' "$dest" "$stored" >> "$GEN/prev.tsv"
+            # 2 = we wrote it, 1 = somebody else did (--force): undo has to
+            # know, or it hands our own file back as if it were yours
+            printf '%s\t%s\t%s\n' "$dest" "$stored" "$(ours "$dest" && echo 2 || echo 1)" \
+                >> "$GEN/prev.tsv"
         else
             printf '%s\t%s\t0\n' "$dest" "$stored" >> "$GEN/prev.tsv"
         fi
     done
+
+    paint_backdrop
 
     # write
     local new_manifest=$tmp/manifest
@@ -428,6 +497,19 @@ cmd_apply() {
 
     do_reloads "${reloads[@]:-}"
     run_actions
+}
+
+# The gradient is a file the settings name but no template can write. It is
+# painted before the files that point at it, and only when it is missing:
+# its name carries the colours, so other colours are another file.
+paint_backdrop() {
+    local file; file=$(value_of look.backdrop_file)
+    [[ $file == "$DATA"/backdrop-* && ! -s $file ]] || return 0
+    (( system )) && return 0
+    "${SEVBACKDROP_BIN:-sevbackdrop}" "$file" "$(value_of look.bg)" \
+        "$(value_of look.accent)" "$(value_of look.gold)" \
+        && say "painted the backdrop" \
+        || warn "the backdrop could not be painted, so the plain colour shows instead"
 }
 
 do_reloads() {
@@ -506,7 +588,7 @@ cmd_undo() {
     [[ -r $GEN/prev.tsv ]] || die "there is nothing to undo"
     local dest stored existed reloads=()
     while IFS=$'\t' read -r dest stored existed; do
-        if [[ $existed == 1 ]]; then
+        if [[ $existed != 0 ]]; then
             install -m 644 "$GEN/prev/$stored" "$dest"
             [[ $quiet == --quiet ]] || say "put back ${dest/#$HOME/\~}"
         else
@@ -516,6 +598,7 @@ cmd_undo() {
         if [[ -r $MANIFEST ]]; then
             awk -F'\t' -v d="$dest" '$1 != d' "$MANIFEST" > "$MANIFEST.x"
             mv "$MANIFEST.x" "$MANIFEST"
+            [[ $existed == 2 ]] && printf '%s\t%s\n' "$dest" "$(sha "$dest")" >> "$MANIFEST"
         fi
     done < "$GEN/prev.tsv"
     rm -f "$GEN/prev.tsv"

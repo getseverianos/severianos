@@ -39,14 +39,25 @@ look.radius        | int    | 6  | user | corner radius of popups
 look.pad           | int    | 10 | user | padding inside the terminal
 look.lock_radius   | int    | 64 | user | radius of the lock screen ring
 look.wallpaper     | path   | /usr/share/backgrounds/severian/fuligin.png | user | background image
+# Glass. Sway does not blur, so this is built from what does work: the
+# backdrop becomes a soft gradient, and whatever only ever has the backdrop
+# behind it (the bar, tiled terminals) may be quite clear, because a smooth
+# gradient looks the same blurred or not. Whatever floats over other windows
+# (menus, notifications, the dropdown) stays denser, or their text would
+# show through. look.glass sets all of it; the numbers override one surface
+# at a time. A menu_alpha other than ee wins over the glass as well.
+look.glass         | enum:off,subtle,full | off | user | glass for the bar, terminals, menus and notifications
+look.bar_alpha     | int    | 0  | user | bar opacity in percent, 0 = follow the glass
+look.term_alpha    | int    | 0  | user | terminal opacity in percent, 0 = follow the glass
+look.float_alpha   | int    | 0  | user | dropdown and popup terminal opacity in percent, 0 = follow the glass
+look.notify_alpha  | int    | 0  | user | notification opacity in percent, 0 = follow the glass
+look.backdrop      | enum:auto,picture,gradient | auto | user | your picture or a gradient from the palette; auto = gradient with glass
 look.gtk_theme     | string | Adwaita-dark | user | GTK theme
 look.icon_theme    | string | Adwaita | user | icon theme
 look.cursor_theme  | string | Adwaita | user | cursor theme
 look.cursor_size   | int    | 24 | user | cursor size
 # The menus (launcher, window switcher, every sev tool) are one surface and
-# get their own geometry: large, round and slightly see-through. Without a
-# compositor that blurs, heavy transparency looks worse than none, so the
-# alpha stays high on purpose.
+# get their own geometry: large, round and slightly see-through.
 look.menu_radius   | int    | 14 | user | corner radius of the menus
 look.menu_alpha    | string | ee | user | menu background opacity, hex 00-ff
 look.menu_width    | int    | 46 | user | menu width in characters

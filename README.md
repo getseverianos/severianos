@@ -52,6 +52,9 @@ Website: <https://getseverianos.github.io/severianos/>
   power, kernel tuning and the screen layout are all in there
 - **Four themes.** Switching one repaints the bar, menus, terminal, GTK apps
   and the text console at once, because the colours come from one place
+- **Glass, if you like it.** One setting makes the bar, terminals and menus
+  translucent over a gradient that follows the theme. It needs no other
+  compositor and is off until you ask for it
 - **Sev**, the face at the left end of the bar. He changes expression when a
   service fails, the disk fills or updates are waiting, and says nothing
   otherwise. Click him and he gets big: what he sees, and the handful of

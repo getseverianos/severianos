@@ -30,7 +30,7 @@
     }
   },
   "custom/updates": {
-    "format": "<span color='#{{look.muted}}'>upd</span> {}",
+    "format": "<span color='#{{look.bar_label}}'>upd</span> {}",
     "exec": "sevupdate --count",
     "return-type": "json",
     "interval": 3600,
@@ -38,32 +38,32 @@
     "on-click": "foot --app-id sevupdate sevupdate --wait"
   },
   "cpu": {
-    "format": "<span color='#{{look.muted}}'>cpu</span> {usage}%",
+    "format": "<span color='#{{look.bar_label}}'>cpu</span> {usage}%",
     "interval": 3,
     "states": { "warning": 70, "critical": 90 }
   },
   "memory": {
-    "format": "<span color='#{{look.muted}}'>ram</span> {percentage}%",
+    "format": "<span color='#{{look.bar_label}}'>ram</span> {percentage}%",
     "interval": 5,
     "states": { "warning": 80, "critical": 92 },
     "tooltip-format": "{used:0.1f} / {total:0.1f} GiB"
   },
   "custom/temp": {
     "format": "{}",
-    "exec": "sevtemp 85 {{look.muted}}", "return-type": "json", "interval": 5
+    "exec": "sevtemp 85 {{look.bar_label}}", "return-type": "json", "interval": 5
   },
   "network": {
-    "format-wifi": "<span color='#{{look.muted}}'>wlan</span> {signalStrength}%",
-    "format-ethernet": "<span color='#{{look.muted}}'>eth</span>",
-    "format-disconnected": "<span color='#{{look.muted}}'>offline</span>",
+    "format-wifi": "<span color='#{{look.bar_label}}'>wlan</span> {signalStrength}%",
+    "format-ethernet": "<span color='#{{look.bar_label}}'>eth</span>",
+    "format-disconnected": "<span color='#{{look.bar_label}}'>offline</span>",
     "tooltip-format": "{ifname}  {ipaddr}",
     "on-click": "foot --app-id sevnet -W 80x24 nmtui"
   },
   "bluetooth": {
-    "format": "<span color='#{{look.muted}}'>bt</span>",
-    "format-off": "<span color='#{{look.muted}}'>bt –</span>",
-    "format-disabled": "<span color='#{{look.muted}}'>bt –</span>",
-    "format-connected": "<span color='#{{look.muted}}'>bt</span> {num_connections}",
+    "format": "<span color='#{{look.bar_label}}'>bt</span>",
+    "format-off": "<span color='#{{look.bar_label}}'>bt –</span>",
+    "format-disabled": "<span color='#{{look.bar_label}}'>bt –</span>",
+    "format-connected": "<span color='#{{look.bar_label}}'>bt</span> {num_connections}",
     "format-no-controller": "",
     "tooltip-format": "{controller_alias}",
     "tooltip-format-connected": "{device_enumerate}",
@@ -76,16 +76,16 @@
     "on-click": "sevkeyboard"
   },
   "pulseaudio": {
-    "format": "<span color='#{{look.muted}}'>vol</span> {volume}%",
-    "format-muted": "<span color='#{{look.muted}}'>vol</span> –",
+    "format": "<span color='#{{look.bar_label}}'>vol</span> {volume}%",
+    "format-muted": "<span color='#{{look.bar_label}}'>vol</span> –",
     "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     "on-click-right": "pavucontrol",
     "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+",
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"
   },
   "battery": {
-    "format": "<span color='#{{look.muted}}'>bat</span> {capacity}%",
-    "format-charging": "<span color='#{{look.muted}}'>bat</span> {capacity}%+",
+    "format": "<span color='#{{look.bar_label}}'>bat</span> {capacity}%",
+    "format-charging": "<span color='#{{look.bar_label}}'>bat</span> {capacity}%+",
     "states": { "warning": 20, "critical": 10 }
   }
 }

@@ -53,6 +53,8 @@ AREAS = [
 SUBGROUPS = {
     "look": [
         ("Colours", lambda s: s.type == "color"),
+        ("Glass", lambda s: any(w in s.key for w in
+                                ("glass", "_alpha", "backdrop"))),
         ("Fonts and text", lambda s: ".font" in s.key),
         ("Menus", lambda s: ".menu_" in s.key),
         ("Windows", lambda s: any(w in s.key for w in

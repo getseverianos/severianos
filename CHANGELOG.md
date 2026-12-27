@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Glass
+
+- `sevconf set look.glass subtle` (or `full`) makes the bar, terminals, menus
+  and notifications translucent. Off by default: the shipped files are the
+  same as before, byte for byte
+- Behind it the backdrop becomes a gradient painted from the theme, so each
+  theme brings its own light. A wallpaper you chose yourself stays;
+  `look.backdrop` decides if you want it otherwise
+- `look.bar_alpha`, `look.term_alpha`, `look.float_alpha` and
+  `look.notify_alpha` override one surface each, in percent. The settings
+  window has a "Glass" group
+- `sevconf undo` no longer mistakes the files it restores for hand edits.
+  Before, every later change skipped them
+
 ## 0.8.0 — 2026-12-09
 
 Everything between 0.1.0 and here, in one image. Installed systems already

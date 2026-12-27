@@ -102,6 +102,12 @@ under "your own bindings".
 - **Colours:** `sev theme` lists the themes and `sev theme apply ash` switches
   one. Every generated file changes at once, and `sevconf undo` steps back.
   `sevtheme save mine` keeps your own colours.
+- **Glass:** `sevconf set look.glass subtle` (or `full`) makes the bar,
+  terminals, menus and notifications translucent over a gradient painted from
+  your theme; `off` goes back. A wallpaper you set yourself stays. Terminals
+  that are already open keep their look until you open a new one. Single
+  surfaces: `look.bar_alpha`, `look.term_alpha`, `look.float_alpha` (the
+  dropdown and popups), `look.notify_alpha`, in percent.
 - **Type looks wrong?** `sevsettings` → Appearance → Text rendering. Sharper,
   softer, or subpixel rendering off — the last one is the answer on a screen
   that is turned on its side or that is not an ordinary LCD.

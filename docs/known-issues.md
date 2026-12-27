@@ -17,6 +17,11 @@ before you install.
 - **The live medium starts with a US keyboard.** The installer asks for your
   layout first and switches to it before you type any password.
 
+## Desktop
+
+- **Glass is translucent, not frosted.** Sway cannot blur what is behind a
+  window, so menus and the dropdown stay dense enough to read over text.
+
 ## Hardware
 
 - **Nvidia:** not supported, not tested.

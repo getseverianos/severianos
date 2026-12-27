@@ -14,12 +14,13 @@
   min-height: 0;
 }
 window#waybar {
-  background: #{{look.bg}};
+  background: {{look.bar_bg}};
   color: #{{look.text}};
-  border-bottom: 1px solid #{{look.line}};
+  border-bottom: 1px solid {{look.bar_edge}};
+  {{look.bar_sheen}}
 }
 tooltip {
-  background: #{{look.bg}};
+  background: {{look.tip_bg}};
   border: 1px solid #{{look.line}};
   border-radius: {{look.radius}}px;
 }
@@ -43,15 +44,15 @@ tooltip label { color: #{{look.text}}; }
 }
 #custom-sev.awake   { color: #{{look.gold}}; animation: none; }
 #custom-sev.worried { color: #{{look.accent_bright}}; animation: none; }
-#custom-sev:hover   { color: #{{look.text_bright}}; background: #{{look.surface}}; animation: none; }
+#custom-sev:hover   { color: #{{look.text_bright}}; background: {{look.hover_bg}}; animation: none; }
 
 /* ── workspaces ──────────────────────────────── */
 #workspaces button {
   padding: 0 {{bar.pad}}px;
-  color: #{{look.muted}};
+  color: #{{look.bar_label}};
   background: transparent;
 }
-#workspaces button:hover { color: #{{look.text}}; background: #{{look.surface}}; }
+#workspaces button:hover { color: #{{look.text}}; background: {{look.hover_bg}}; }
 #workspaces button.focused {
   color: #{{look.text_bright}};
   box-shadow: inset 0 -2px #{{look.accent}};
@@ -82,7 +83,7 @@ tooltip label { color: #{{look.text}}; }
  * the workspaces did, although nine of these do something. */
 #custom-updates:hover, #custom-temp:hover, #network:hover, #bluetooth:hover,
 #language:hover, #pulseaudio:hover, #clock:hover, #memory:hover, #cpu:hover {
-  background: #{{look.surface}};
+  background: {{look.hover_bg}};
   color: #{{look.text_bright}};
 }
 
@@ -99,5 +100,5 @@ tooltip label { color: #{{look.text}}; }
 }
 #battery.charging { color: #{{look.green}}; }
 #pulseaudio.muted, #network.disconnected,
-#bluetooth.off, #bluetooth.disabled { color: #{{look.muted}}; }
+#bluetooth.off, #bluetooth.disabled { color: #{{look.bar_label}}; }
 #bluetooth.connected { color: #{{look.text}}; }

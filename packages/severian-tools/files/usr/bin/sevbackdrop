@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""sevbackdrop — paint the gradient behind the glass.
+
+  sevbackdrop FILE BG ACCENT GOLD [WIDTHxHEIGHT]
+
+sevconf calls this when look.glass or look.backdrop ask for a gradient; there
+is no reason to run it by hand. Nothing but the Python that is already here:
+three soft lights are added up in floating point and dithered down to eight
+bits, because a dark gradient without dithering shows its steps as rings.
+
+Each light is a product of one curve across and one curve down. That is what
+makes it quick: the curves are worked out once, and a row is three sums.
+"""
+import json
+import math
+import os
+import random
+import struct
+import subprocess
+import sys
+import zlib
+
+KEEP = 6   # older gradients stay, so `sevconf undo` finds its picture
+
+#        x     y    width height  strength, colour
+LIGHTS = ((0.14, 1.10, 0.44, 0.66, 0.74, "accent"),
+          (0.88, -0.14, 0.42, 0.56, 0.34, "gold"),
+          (0.30, -0.16, 0.30, 0.34, 0.30, "accent"))
+
+
+def rgb(h):
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def screen():
+    """The widest screen there is, or full HD when nobody can say."""
+    try:
+        out = subprocess.run(["swaymsg", "-t", "get_outputs", "-r"], timeout=3,
+                             capture_output=True, text=True, check=True).stdout
+        modes = [o["current_mode"] for o in json.loads(out) if o.get("active")]
+        m = max(modes, key=lambda m: m["width"])
+        w, h = m["width"], m["height"]
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        return 1920, 1080
+    if w > 2560:   # smooth enough to be scaled up from here
+        w, h = 2560, h * 2560 // w
+    return max(w, 640), max(h, 360)
+
+
+def bell(n, centre, width):
+    return [math.exp(-(((i + 0.5) / n - centre) / width) ** 2) for i in range(n)]
+
+
+def chunk(kind, data):
+    return (struct.pack(">I", len(data)) + kind + data
+            + struct.pack(">I", zlib.crc32(kind + data)))
+
+
+def paint(path, bg, colours, w, h):
+    base = rgb(bg)
+    across = [bell(w, l[0], l[2]) for l in LIGHTS]
+    down = [bell(h, l[1], l[3]) for l in LIGHTS]
+    lift = [[(c - b) * l[4] for c, b in zip(rgb(colours[l[5]]), base)] for l in LIGHTS]
+
+    # Triangular noise of one step either way hides the steps completely and
+    # is too fine to see. A few rows of it, started at a random column each
+    # time, never line up into a pattern.
+    rnd = random.Random(1)
+    noise = [rnd.random() - rnd.random() + 0.5 for _ in range(w * 3 + 4096)]
+    a, b, c = across
+
+    pack = zlib.compressobj(1)
+    body = bytearray()
+    for y in range(h):
+        row = bytearray(1 + w * 3)
+        for ch in range(3):
+            p, q, r = (lift[i][ch] * down[i][y] for i in range(3))
+            z, s = base[ch], rnd.randrange(w * 2 + 4096)
+            row[1 + ch::3] = bytes(
+                [0 if v < 0 else 255 if v > 255 else int(v) for v in
+                 [z + p * i + q * j + r * k + n
+                  for i, j, k, n in zip(a, b, c, noise[s:s + w])]])
+        body += pack.compress(bytes(row))
+    body += pack.flush()
+
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    part = "%s.%d" % (path, os.getpid())
+    with open(part, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n"
+                + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+                + chunk(b"IDAT", bytes(body)) + chunk(b"IEND", b""))
+    os.replace(part, path)
+
+
+def tidy(path):
+    here = os.path.dirname(path)
+    old = sorted((os.path.join(here, n) for n in os.listdir(here)
+                  if n.startswith("backdrop-") and n.endswith(".png")),
+                 key=os.path.getmtime, reverse=True)
+    for p in old[KEEP:]:
+        os.unlink(p)
+
+
+def main():
+    if len(sys.argv) not in (5, 6):
+        sys.exit(__doc__.split("\n\n")[1])
+    path, bg, accent, gold = sys.argv[1:5]
+    try:
+        w, h = (int(n) for n in sys.argv[5].split("x")) if len(sys.argv) == 6 else screen()
+        paint(path, bg, {"accent": accent, "gold": gold}, w, h)
+        tidy(path)
+    except (OSError, ValueError) as err:
+        sys.exit("sevbackdrop: %s" % err)
+
+
+if __name__ == "__main__":
+    main()
