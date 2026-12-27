@@ -66,7 +66,9 @@ tooltip label { color: #{{look.text}}; }
 
 /* ── the readings, right ─────────────────────── */
 #clock, #custom-updates, #cpu, #memory, #custom-temp,
-#network, #bluetooth, #language, #pulseaudio, #battery {
+#network, #bluetooth, #language, #pulseaudio, #battery,
+#disk, #backlight, #power-profiles-daemon, #idle_inhibitor,
+#mpris, #window, #tray, #privacy {
   padding: 0 {{bar.pad}}px;
   color: #{{look.text}};
 }
@@ -74,15 +76,16 @@ tooltip label { color: #{{look.text}}; }
 
 /* Three groups, set apart by space alone: what the machine is doing, what it
  * is connected to, and what belongs to you. */
-#cpu        { padding-left: {{bar.group_gap}}px; }   /* machine */
-#network    { padding-left: {{bar.group_gap}}px; }   /* connection */
-#pulseaudio { padding-left: {{bar.group_gap}}px; }   /* you */
+{{bar.group1}} { padding-left: {{bar.group_gap}}px; }   /* machine */
+{{bar.group2}} { padding-left: {{bar.group_gap}}px; }   /* connection */
+{{bar.group3}} { padding-left: {{bar.group_gap}}px; }   /* you */
 #battery    { padding-right: {{look.pad}}px; }
 
 /* Everything you can click says so when the pointer is on it. Before, only
  * the workspaces did, although nine of these do something. */
 #custom-updates:hover, #custom-temp:hover, #network:hover, #bluetooth:hover,
-#language:hover, #pulseaudio:hover, #clock:hover, #memory:hover, #cpu:hover {
+#language:hover, #pulseaudio:hover, #clock:hover, #memory:hover, #cpu:hover,
+#mpris:hover, #idle_inhibitor:hover, #power-profiles-daemon:hover {
   background: {{look.hover_bg}};
   color: #{{look.text_bright}};
 }
@@ -93,8 +96,12 @@ tooltip label { color: #{{look.text}}; }
    permanently reads "upd" with no number is noise, and it is the same
    mistake the temperature made. */
 #custom-updates.none { opacity: 0; padding: 0; margin: 0; font-size: 0; }
-#language { color: #{{look.muted3}}; }
-#cpu.warning, #memory.warning, #battery.warning { color: #{{look.gold}}; }
+#language, #window { color: #{{look.muted3}}; }
+#window { padding-left: {{bar.group_gap}}px; }
+window#waybar.empty #window { padding: 0; }
+#idle_inhibitor.activated { color: #{{look.gold}}; }
+#privacy-item { color: #{{look.accent_bright}}; padding: 0 3px; }
+#cpu.warning, #memory.warning, #disk.warning, #battery.warning { color: #{{look.gold}}; }
 #cpu.critical, #memory.critical, #custom-temp.critical, #battery.critical {
   color: #{{look.accent_bright}};
 }

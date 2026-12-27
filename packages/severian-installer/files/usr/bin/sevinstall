@@ -9,7 +9,7 @@
 #          root: ext4 or btrfs (@ @home @log @pkg), optional LUKS2 (UEFI only)
 set -Eeuo pipefail
 
-VERSION=0.1.6
+VERSION=0.1.7
 TARGET=/mnt
 LOG=/var/log/sevinstall.log
 CONF=/usr/share/severian/installer.conf
@@ -180,7 +180,7 @@ fi
 # ── filesystem & encryption ────────────────────────────────────────
 section "Filesystem"
 printf '  %s1%s  ext4   %ssimple and robust (recommended for old disks)%s\n' "$B" "$R" "$M" "$R"
-printf '  %s2%s  btrfs  %scompression, and a snapshot before every update in the boot menu%s\n' "$B" "$R" "$M" "$R"
+printf '  %s2%s  btrfs  %sa snapshot before every update%s\n' "$B" "$R" "$M" "$R"
 while :; do
     ask n "Filesystem" "1"
     case $n in 1|ext4) FS=ext4; break ;; 2|btrfs) FS=btrfs; break ;; esac

@@ -181,6 +181,7 @@ derive() {
                 px["small"] = "11"; px["normal"] = "14"; px["large"] = "19"
                 print "sev.size_px\t" px[V["sev.size"]]
             }
+            if ("bar.modules_right" in V) bar()
             if ("sev.mood" in V)
                 print "sev.interval\t" (V["sev.mood"] == "lively" ? "5" : "3600")
             if ("notify.timeout_sec" in V)
@@ -192,6 +193,93 @@ derive() {
             }
             if ("tune.nmi_watchdog" in V)
                 print "tune.nmi_watchdog_n\t" (V["tune.nmi_watchdog"] == "true" ? 1 : 0)
+        }
+
+        # The words of a "set", each turned into what Waybar calls it.
+        function words(key,   n, i, w, out, t) {
+            n = split(V[key], w, " "); out = ""
+            for (i = 1; i <= n; i++) {
+                t = key "." w[i]
+                if (t in F) out = out (out == "" ? "" : " ") F[t]
+            }
+            return out
+        }
+        # One of the three lists, without what is switched off. "extra" are
+        # the modules nobody had in a list before: those that are on join,
+        # each after the last of its neighbours that is there.
+        function shown(key, order,   L, n, i, j, k, m, part, have, O, at, out) {
+            L = V[key]; gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", L)
+            n = split(L, part, ",")
+            for (i = 1; i <= n; i++) { gsub(/^[[:space:]]*"?|"?[[:space:]]*$/, "", part[i]); have[part[i]] = i }
+            m = split(order, O, " ")
+            for (i = 1; i <= m; i++) {
+                if (!(O[i] in EXTRA) || !on(O[i]) || index(ALL, "\"" O[i] "\"")) continue
+                at = 0
+                for (j = i - 1; j >= 1 && !at; j--)
+                    for (k = 1; k <= n; k++) if (part[k] == O[j]) { at = k; break }
+                for (k = ++n; k > at + 1; k--) part[k] = part[k - 1]
+                part[at + 1] = O[i]
+            }
+            out = ""
+            for (i = 1; i <= n; i++)
+                if (part[i] != "" && on(part[i])) {
+                    out = out (out == "" ? "" : ", ") "\"" part[i] "\""
+                    # the first one of a group carries its gap
+                    if (part[i] in G && !(G[part[i]] in FIRST)) FIRST[G[part[i]]] = part[i]
+                }
+            return "[" out "]"
+        }
+        function on(m,   v) { if (!(m in S)) return 1; v = V["bar." S[m]]; return v != "off" && v != "false" }
+        function bar(   i, n, a, b, id, net, sp) {
+            split("cpu=cpu memory=ram custom/temp=temp disk=disk network=net bluetooth=bluetooth " \
+                  "sway/language=layout pulseaudio=volume battery=battery custom/updates=updates " \
+                  "backlight=brightness power-profiles-daemon=profile idle_inhibitor=awake mpris=media " \
+                  "sway/window=window tray=tray privacy=privacy", a, " ")
+            for (i in a) { split(a[i], b, "="); S[b[1]] = b[2] }
+            n = split("disk backlight power-profiles-daemon idle_inhibitor mpris sway/window tray privacy", a, " ")
+            for (i = 1; i <= n; i++) EXTRA[a[i]] = 1
+            G["cpu"] = G["memory"] = G["custom/temp"] = G["disk"] = 1
+            G["network"] = G["bluetooth"] = G["sway/language"] = 2
+            G["power-profiles-daemon"] = G["backlight"] = G["pulseaudio"] = G["battery"] = 3
+
+            # Speeds and the load keep their width, or everything to the left
+            # of them would twitch every few seconds.
+            sp = "<span color=\047#" V[V["look.glass"] != "off" ? "look.muted3" : "look.muted"] "\047>"
+            F["bar.cpu.percent"] = "{usage}%";         F["bar.cpu.graph"] = "{icon}"
+            F["bar.cpu.load"] = "{load:4.2f}";         F["bar.cpu.freq"] = "{avg_frequency:3.1f}GHz"
+            F["bar.ram.percent"] = "{percentage}%";    F["bar.ram.graph"] = "{icon}"
+            F["bar.ram.used"] = "{used:.1f}G";         F["bar.ram.free"] = "{avail:.1f}G free"
+            F["bar.ram.swap"] = sp "swap</span> {swapUsed:.1f}G"
+            F["bar.disk.percent"] = "{percentage_used}%"; F["bar.disk.used"] = "{used}"
+            F["bar.disk.free"] = "{free} free";        F["bar.disk.total"] = "of {total}"
+            F["bar.net.signal"] = "{signalStrength}%"; F["bar.net.name"] = "{essid}"
+            F["bar.net.ip"] = "{ipaddr}"
+            F["bar.net.down"] = "↓{bandwidthDownBytes:<}"; F["bar.net.up"] = "↑{bandwidthUpBytes:<}"
+            F["bar.volume.percent"] = "{volume}%";     F["bar.volume.mic"] = sp "mic</span> {format_source}"
+            F["bar.battery.percent"] = "{capacity}%";  F["bar.battery.time"] = "{time}"
+            F["bar.battery.power"] = "{power:.1f}W";   F["bar.battery.health"] = sp "health</span> {health}%"
+
+            print "bar.cpu_fmt\t" words("bar.cpu"); print "bar.ram_fmt\t" words("bar.ram")
+            print "bar.disk_fmt\t" words("bar.disk"); print "bar.wlan_fmt\t" words("bar.net")
+            print "bar.vol_fmt\t" words("bar.volume"); print "bar.bat_fmt\t" words("bar.battery")
+            F["bar.volume.percent"] = "–";             print "bar.vol_muted_fmt\t" words("bar.volume")
+            # a cable has neither a signal nor a name
+            delete F["bar.net.signal"]; delete F["bar.net.name"]
+            net = words("bar.net");                    print "bar.eth_fmt\t" (net == "" ? "" : " " net)
+            print "bar.net_interval\t" (net ~ /bandwidth/ ? V["bar.interval"] : 30)
+            print "bar.clock_interval\t" (V["bar.clock_format"] ~ /%[EO]?[ST]/ ? 1 : 60)
+
+            ALL = V["bar.modules_left"] V["bar.modules_center"] V["bar.modules_right"]
+            print "bar.left_shown\t"   shown("bar.modules_left", "custom/sev sway/workspaces sway/mode sway/window mpris")
+            print "bar.center_shown\t" shown("bar.modules_center", "")
+            print "bar.right_shown\t"  shown("bar.modules_right", "tray privacy custom/updates idle_inhibitor " \
+                "cpu memory custom/temp disk network bluetooth sway/language power-profiles-daemon backlight pulseaudio battery")
+            for (i = 1; i <= 3; i++) {
+                id = (i in FIRST) ? FIRST[i] : ""
+                if (id == "sway/language") id = "language"
+                gsub(/\//, "-", id)
+                print "bar.group" i "\t" (id == "" ? ".none" : "#" id)
+            }
         }
 
         # look.glass, spelled out for programs that each want their opacity
@@ -275,6 +363,12 @@ validate() {
         list)    [[ $v == \[*\] ]] || die "$k must be a list, for example [\"clock\"]" ;;
         enum:*)  local allowed=${type#enum:}
                  [[ ,$allowed, == *,$v,* ]] || die "$k must be one of: ${allowed//,/, }" ;;
+        set:*)   local word allowed=${type#set:}
+                 [[ -n $v ]] || die "$k needs at least one word: ${allowed//,/ } – or off"
+                 for word in $v; do
+                     [[ $word == off && $v == off ]] && continue
+                     [[ ,$allowed, == *,$word,* ]] || die "$k takes any of: ${allowed//,/ } – or off"
+                 done ;;
         path)    [[ $v == /* || $v == ~* ]] || die "$k must be an absolute path" ;;
     esac
 }

@@ -102,6 +102,15 @@ under "your own bindings".
 - **Colours:** `sev theme` lists the themes and `sev theme apply ash` switches
   one. Every generated file changes at once, and `sevconf undo` steps back.
   `sevtheme save mine` keeps your own colours.
+- **The bar shows what you want to see.** Super+Comma → Bar has a row of
+  buttons for each reading, and any number of them may be down: processor in
+  percent, as a graph, the load or the clock speed; the speed of the network
+  down and up; time left or watts for the battery. Below are switches for
+  extras like the window title, what is playing, or the tray. In a terminal:
+  `sevconf set bar.net "signal down up"`, and `off` hides a reading.
+- **Virtual machines and remote desktops:** Super+F12 hands every key to the
+  window you are in, Super included. The bar says `passthrough` for as long
+  as it lasts; Super+F12 again ends it.
 - **Glass:** `sevconf set look.glass subtle` (or `full`) makes the bar,
   terminals, menus and notifications translucent over a gradient painted from
   your theme; `off` goes back. A wallpaper you set yourself stays. Terminals

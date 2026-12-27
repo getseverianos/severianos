@@ -65,7 +65,9 @@ tooltip label { color: #d8d2c6; }
 
 /* ── the readings, right ─────────────────────── */
 #clock, #custom-updates, #cpu, #memory, #custom-temp,
-#network, #bluetooth, #language, #pulseaudio, #battery {
+#network, #bluetooth, #language, #pulseaudio, #battery,
+#disk, #backlight, #power-profiles-daemon, #idle_inhibitor,
+#mpris, #window, #tray, #privacy {
   padding: 0 10px;
   color: #d8d2c6;
 }
@@ -73,15 +75,16 @@ tooltip label { color: #d8d2c6; }
 
 /* Three groups, set apart by space alone: what the machine is doing, what it
  * is connected to, and what belongs to you. */
-#cpu        { padding-left: 18px; }   /* machine */
-#network    { padding-left: 18px; }   /* connection */
+#cpu { padding-left: 18px; }   /* machine */
+#network { padding-left: 18px; }   /* connection */
 #pulseaudio { padding-left: 18px; }   /* you */
 #battery    { padding-right: 10px; }
 
 /* Everything you can click says so when the pointer is on it. Before, only
  * the workspaces did, although nine of these do something. */
 #custom-updates:hover, #custom-temp:hover, #network:hover, #bluetooth:hover,
-#language:hover, #pulseaudio:hover, #clock:hover, #memory:hover, #cpu:hover {
+#language:hover, #pulseaudio:hover, #clock:hover, #memory:hover, #cpu:hover,
+#mpris:hover, #idle_inhibitor:hover, #power-profiles-daemon:hover {
   background: #1c1b1f;
   color: #e6e1d8;
 }
@@ -92,8 +95,12 @@ tooltip label { color: #d8d2c6; }
    permanently reads "upd" with no number is noise, and it is the same
    mistake the temperature made. */
 #custom-updates.none { opacity: 0; padding: 0; margin: 0; font-size: 0; }
-#language { color: #8a857c; }
-#cpu.warning, #memory.warning, #battery.warning { color: #c9a66b; }
+#language, #window { color: #8a857c; }
+#window { padding-left: 18px; }
+window#waybar.empty #window { padding: 0; }
+#idle_inhibitor.activated { color: #c9a66b; }
+#privacy-item { color: #d06a50; padding: 0 3px; }
+#cpu.warning, #memory.warning, #disk.warning, #battery.warning { color: #c9a66b; }
 #cpu.critical, #memory.critical, #custom-temp.critical, #battery.critical {
   color: #d06a50;
 }

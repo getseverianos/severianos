@@ -16,6 +16,7 @@ df65aef38c2e488f7ce6c67bb24cf52c3755068125dd7ca20d0d4a3dca505d74  .config/mako/c
 4e7d1d6b3d307c0082d8eae88c7ed8a2666a9ea2575512b0654dd818a26a1183  .config/sway/config.d/50-severian.conf
 7f946211a6bf1b73fcc2ecc0b6aa9bfbbc723e2b2bc7038963f91f9e67d1c855  .config/sway/config.d/50-severian.conf
 8ee4e92ece6c32e1a5d06d8f4da630cd3317827d250bd0dc56a340acf7c38769  .config/sway/config.d/50-severian.conf
+c67c547071267e909a6ce0e3de4b89397dbff01dc2f1ab028b3196fb4c83063c  .config/sway/config.d/50-severian.conf
 a9cc7280d5275e153843d4a4bdceebf8613e582eb1423f30a2acd72db244c475  .config/swaylock/config
 ff1c16fb6d8ede4038f9494b4e2b935aa1ed43b323d3bbd384d60b89041d07e3  .config/swaynag/config
 05c23d6bee90a0989db84566ba5af747204fe6d7b1f7200331c031e2764792eb  .config/waybar/config.jsonc
@@ -25,6 +26,8 @@ b79cfa9ea84639d199114fedcda8a87e8ef1cc1304494ed2e347809bb91a9a93  .config/waybar
 cd426f8f6545e68332b51490399742f8df5cb38791f94b3b65988efde4ba493a  .config/waybar/config.jsonc
 d6918598fafa4d3a50394515c3af16db21b2bf4c562b7c34b6ffbe75ab5fc5f8  .config/waybar/config.jsonc
 db7948e5ff4b6eed7219c35e74c4506a0678f59e1de658645a9a8d41e55b6e20  .config/waybar/config.jsonc
+ed3ec8afaca384064a81eb21b80ec7e89ec0edfdcb9722e72212f0c623fb5650  .config/waybar/config.jsonc
+526c82080804b30bf7ccd6e06a4bf123711ebc0b94f4996b83031057b3511bd5  .config/waybar/style.css
 57b5241b78b5dfb3be8c886c4b18ed92528f702cd71cf05e7eecfc4982e4c3ce  .config/waybar/style.css
 65b54e218262dccda5778bfac2420e1c9467b91e6474b2bc84828871dc80fcfb  .config/waybar/style.css
 7caf50cb8ed424f8aee17e4ef36b0ea054f3b0a8524d848c4c6cfb6f2ccdcf62  .config/waybar/style.css

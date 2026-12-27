@@ -34,6 +34,19 @@
 - `sevconf undo` no longer mistakes the files it restores for hand edits.
   Before, every later change skipped them
 
+### The bar shows what you choose
+
+- Processor, memory, disk, network, volume and battery each offer several
+  values, and you combine them: percent, graph, load and clock speed, network
+  speed down and up, address, time left, watts and more
+- New in the bar, off until you want them: disk, brightness, power profile,
+  what is playing, the window title, the tray, a switch that keeps the screen
+  on, and a sign when the microphone or the screen is recorded
+- Every reading can be switched off. All of it is under Bar in the settings
+  window, or `sevconf set bar.net "signal down up"`
+- Super+F12 hands every key to one window, for virtual machines and remote
+  desktops
+
 ### Themes reach everything
 
 - Terminals that are already open change with the theme. foot reads its file

@@ -4,9 +4,9 @@
   "position": "{{bar.position}}",
   "height": {{bar.height}},
   "spacing": 0,
-  "modules-left": {{bar.modules_left}},
-  "modules-center": {{bar.modules_center}},
-  "modules-right": {{bar.modules_right}},
+  "modules-left": {{bar.left_shown}},
+  "modules-center": {{bar.center_shown}},
+  "modules-right": {{bar.right_shown}},
 
   "custom/sev": {
     "exec": "sev waybar",
@@ -19,7 +19,16 @@
   },
   "sway/workspaces": { "disable-scroll": true },
   "sway/mode": { "format": "{}" },
+  "sway/window": { "format": "{title}", "max-length": 60 },
+  "mpris": {
+    "format": "{dynamic}",
+    "format-paused": "<span color='#{{look.bar_label}}'>{dynamic}</span>",
+    "dynamic-order": ["artist", "title"],
+    "dynamic-separator": " – ",
+    "dynamic-len": 50
+  },
   "clock": {
+    "interval": {{bar.clock_interval}},
     "format": "{{bar.clock_format}}",
     "tooltip-format": "<tt>{calendar}</tt>",
     "calendar": {
@@ -38,12 +47,14 @@
     "on-click": "foot --app-id sevupdate sevupdate --wait"
   },
   "cpu": {
-    "format": "<span color='#{{look.bar_label}}'>cpu</span> {usage}%",
-    "interval": 3,
+    "format": "<span color='#{{look.bar_label}}'>cpu</span> {{bar.cpu_fmt}}",
+    "format-icons": ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"],
+    "interval": {{bar.interval}},
     "states": { "warning": 70, "critical": 90 }
   },
   "memory": {
-    "format": "<span color='#{{look.bar_label}}'>ram</span> {percentage}%",
+    "format": "<span color='#{{look.bar_label}}'>ram</span> {{bar.ram_fmt}}",
+    "format-icons": ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"],
     "interval": 5,
     "states": { "warning": 80, "critical": 92 },
     "tooltip-format": "{used:0.1f} / {total:0.1f} GiB"
@@ -52,11 +63,19 @@
     "format": "{}",
     "exec": "sevtemp 85 {{look.bar_label}}", "return-type": "json", "interval": 5
   },
+  "disk": {
+    "format": "<span color='#{{look.bar_label}}'>disk</span> {{bar.disk_fmt}}",
+    "interval": 60,
+    "path": "/",
+    "states": { "warning": {{sev.disk_warn}} },
+    "tooltip-format": "{used} of {total} used on /"
+  },
   "network": {
-    "format-wifi": "<span color='#{{look.bar_label}}'>wlan</span> {signalStrength}%",
-    "format-ethernet": "<span color='#{{look.bar_label}}'>eth</span>",
+    "interval": {{bar.net_interval}},
+    "format-wifi": "<span color='#{{look.bar_label}}'>wlan</span> {{bar.wlan_fmt}}",
+    "format-ethernet": "<span color='#{{look.bar_label}}'>eth</span>{{bar.eth_fmt}}",
     "format-disconnected": "<span color='#{{look.bar_label}}'>offline</span>",
-    "tooltip-format": "{ifname}  {ipaddr}",
+    "tooltip-format": "{ifname}  {ipaddr}\ndown {bandwidthDownBytes}  up {bandwidthUpBytes}",
     "on-click": "foot --app-id sevnet -W 80x24 nmtui"
   },
   "bluetooth": {
@@ -76,16 +95,40 @@
     "on-click": "sevkeyboard"
   },
   "pulseaudio": {
-    "format": "<span color='#{{look.bar_label}}'>vol</span> {volume}%",
-    "format-muted": "<span color='#{{look.bar_label}}'>vol</span> –",
+    "format": "<span color='#{{look.bar_label}}'>vol</span> {{bar.vol_fmt}}",
+    "format-muted": "<span color='#{{look.bar_label}}'>vol</span> {{bar.vol_muted_fmt}}",
+    "format-source": "{volume}%",
+    "format-source-muted": "–",
     "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     "on-click-right": "pavucontrol",
     "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+",
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 2%-"
   },
   "battery": {
-    "format": "<span color='#{{look.bar_label}}'>bat</span> {capacity}%",
-    "format-charging": "<span color='#{{look.bar_label}}'>bat</span> {capacity}%+",
+    "format": "<span color='#{{look.bar_label}}'>bat</span> {{bar.bat_fmt}}",
+    "format-charging": "<span color='#{{look.bar_label}}'>bat</span> {{bar.bat_fmt}}+",
+    "format-time": "{H}:{m}",
     "states": { "warning": 20, "critical": 10 }
-  }
+  },
+  "backlight": {
+    "format": "<span color='#{{look.bar_label}}'>lcd</span> {percent}%",
+    "on-scroll-up": "brightnessctl -q set 3%+",
+    "on-scroll-down": "brightnessctl -q set 3%-",
+    "tooltip": false
+  },
+  "power-profiles-daemon": {
+    "format": "<span color='#{{look.bar_label}}'>power</span> {profile}",
+    "tooltip-format": "click for the next profile"
+  },
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "awake",
+      "deactivated": "<span color='#{{look.bar_label}}'>awake</span>"
+    },
+    "tooltip-format-activated": "the screen stays on – click to let it sleep again",
+    "tooltip-format-deactivated": "click to keep the screen on"
+  },
+  "tray": { "icon-size": 14, "spacing": 8 },
+  "privacy": { "icon-size": 12, "icon-spacing": 6 }
 }

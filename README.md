@@ -52,6 +52,8 @@ Website: <https://getseverianos.github.io/severianos/>
   power, kernel tuning and the screen layout are all in there
 - **Four themes.** Switching one repaints the bar, menus, terminal, GTK apps
   and the text console at once, because the colours come from one place
+- **A bar you put together yourself.** Load, clock speed, network speed, free
+  memory, watts, what is playing: each reading is a button in the settings
 - **Glass, if you like it.** One setting makes the bar, terminals and menus
   translucent over a gradient that follows the theme. It needs no other
   compositor and is off until you ask for it

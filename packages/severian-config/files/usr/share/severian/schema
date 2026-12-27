@@ -1,7 +1,8 @@
 # SeverianOS · settings schema
 #
 # One line per setting:  key | type | default | scope | description
-#   type   string, int, bool, color (bare hex, no #), path, list, enum:a,b,c
+#   type   string, int, bool, color (bare hex, no #), path, list, enum:a,b,c,
+#          set:a,b,c (any of them, separated by spaces, or off)
 #   scope  user    settings a user may change
 #          system  settings that belong to the machine (need root)
 #
@@ -97,6 +98,28 @@ input.repeat_delay            | int  | 600 | user | ms before a held key repeats
 input.repeat_rate             | int  | 25  | user | repeats per second
 
 # ── Bar ───────────────────────────────────────
+# What the bar shows. A "set" takes as many of its words as you like, in the
+# order you write them: sevconf set bar.net "down up name". Where each module
+# sits is up to the three lists at the end; whatever is off is left out of
+# them, and an extra that is in none of them finds its place by itself.
+bar.cpu        | set:percent,graph,load,freq        | percent | user | processor: busy in percent, as a small graph, the load, the clock speed
+bar.ram        | set:percent,graph,used,free,swap   | percent | user | memory
+bar.temp       | bool                               | true    | user | temperature of the processor
+bar.disk       | set:percent,used,free,total        | off     | user | disk
+bar.net        | set:signal,name,ip,down,up         | signal  | user | network: signal, name, address, speed down and up
+bar.bluetooth  | bool                               | true    | user | bluetooth
+bar.layout     | bool                               | true    | user | keyboard layout
+bar.volume     | set:percent,mic                    | percent | user | volume, and the microphone
+bar.battery    | set:percent,time,power,health      | percent | user | battery: charge, time left, watts, wear
+bar.updates    | bool                               | true    | user | waiting updates
+bar.brightness | bool                               | false   | user | brightness of the screen; scroll on it to change it
+bar.profile    | bool                               | false   | user | power profile; click for the next one
+bar.awake      | bool                               | false   | user | a switch that keeps the screen on
+bar.media      | bool                               | false   | user | what is playing; click to pause
+bar.window     | bool                               | false   | user | title of the window you are in
+bar.tray       | bool                               | false   | user | icons of programs that run in the background
+bar.privacy    | bool                               | false   | user | a sign when the microphone or the screen is being recorded
+bar.interval   | int                                | 3       | user | seconds between two readings of processor and network speed
 bar.position       | enum:top,bottom | top | user | where the bar sits
 bar.height         | int  | 24 | user | height of the bar
 bar.pad            | int  | 10 | user | space left and right of each reading

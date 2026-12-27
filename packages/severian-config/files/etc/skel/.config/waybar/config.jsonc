@@ -19,7 +19,16 @@
   },
   "sway/workspaces": { "disable-scroll": true },
   "sway/mode": { "format": "{}" },
+  "sway/window": { "format": "{title}", "max-length": 60 },
+  "mpris": {
+    "format": "{dynamic}",
+    "format-paused": "<span color='#6f6a62'>{dynamic}</span>",
+    "dynamic-order": ["artist", "title"],
+    "dynamic-separator": " – ",
+    "dynamic-len": 50
+  },
   "clock": {
+    "interval": 60,
     "format": "{:%a %d %b  %H:%M}",
     "tooltip-format": "<tt>{calendar}</tt>",
     "calendar": {
@@ -39,11 +48,13 @@
   },
   "cpu": {
     "format": "<span color='#6f6a62'>cpu</span> {usage}%",
+    "format-icons": ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"],
     "interval": 3,
     "states": { "warning": 70, "critical": 90 }
   },
   "memory": {
     "format": "<span color='#6f6a62'>ram</span> {percentage}%",
+    "format-icons": ["▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"],
     "interval": 5,
     "states": { "warning": 80, "critical": 92 },
     "tooltip-format": "{used:0.1f} / {total:0.1f} GiB"
@@ -52,11 +63,19 @@
     "format": "{}",
     "exec": "sevtemp 85 6f6a62", "return-type": "json", "interval": 5
   },
+  "disk": {
+    "format": "<span color='#6f6a62'>disk</span> ",
+    "interval": 60,
+    "path": "/",
+    "states": { "warning": 90 },
+    "tooltip-format": "{used} of {total} used on /"
+  },
   "network": {
+    "interval": 30,
     "format-wifi": "<span color='#6f6a62'>wlan</span> {signalStrength}%",
     "format-ethernet": "<span color='#6f6a62'>eth</span>",
     "format-disconnected": "<span color='#6f6a62'>offline</span>",
-    "tooltip-format": "{ifname}  {ipaddr}",
+    "tooltip-format": "{ifname}  {ipaddr}\ndown {bandwidthDownBytes}  up {bandwidthUpBytes}",
     "on-click": "foot --app-id sevnet -W 80x24 nmtui"
   },
   "bluetooth": {
@@ -78,6 +97,8 @@
   "pulseaudio": {
     "format": "<span color='#6f6a62'>vol</span> {volume}%",
     "format-muted": "<span color='#6f6a62'>vol</span> –",
+    "format-source": "{volume}%",
+    "format-source-muted": "–",
     "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     "on-click-right": "pavucontrol",
     "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+",
@@ -86,6 +107,28 @@
   "battery": {
     "format": "<span color='#6f6a62'>bat</span> {capacity}%",
     "format-charging": "<span color='#6f6a62'>bat</span> {capacity}%+",
+    "format-time": "{H}:{m}",
     "states": { "warning": 20, "critical": 10 }
-  }
+  },
+  "backlight": {
+    "format": "<span color='#6f6a62'>lcd</span> {percent}%",
+    "on-scroll-up": "brightnessctl -q set 3%+",
+    "on-scroll-down": "brightnessctl -q set 3%-",
+    "tooltip": false
+  },
+  "power-profiles-daemon": {
+    "format": "<span color='#6f6a62'>power</span> {profile}",
+    "tooltip-format": "click for the next profile"
+  },
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "awake",
+      "deactivated": "<span color='#6f6a62'>awake</span>"
+    },
+    "tooltip-format-activated": "the screen stays on – click to let it sleep again",
+    "tooltip-format-deactivated": "click to keep the screen on"
+  },
+  "tray": { "icon-size": 14, "spacing": 8 },
+  "privacy": { "icon-size": 12, "icon-spacing": 6 }
 }
