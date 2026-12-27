@@ -31,9 +31,10 @@ The public key ships in the `severian-keyring` package and in the repository
 Verify an ISO:
 
 ```sh
+curl -LO https://raw.githubusercontent.com/getseverianos/severianos/main/packages/severian-keyring/files/usr/share/pacman/keyrings/severian.gpg
 gpg --import severian.gpg
-gpg --verify severianos-0.1.0-x86_64.iso.sig severianos-0.1.0-x86_64.iso
-sha256sum -c severianos-0.1.0-x86_64.iso.sha256
+gpg --verify severianos-*.iso.sig
+sha256sum -c severianos-*.iso.sha256
 ```
 
 Installed systems only accept SeverianOS packages signed with this key

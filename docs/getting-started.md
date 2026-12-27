@@ -12,7 +12,8 @@
 
 The bar at the top is clickable: `eth`/`wlan` opens the network settings,
 `bt` the Bluetooth manager, `vol` mutes (right-click: mixer), the layout code
-(e.g. `de`) switches the keyboard, the ember on the left opens the app menu.
+(e.g. `de`) switches the keyboard. Sev, the face on the left, opens at full size
+with what he sees; right-click him for a menu, middle-click for the settings.
 
 ## Wi-Fi and Bluetooth
 
@@ -29,8 +30,8 @@ When updates are waiting, the bar shows `upd N` — click it. Updates come from
 Arch Linux and from the signed SeverianOS repository. Reboot after a kernel
 update; `sevupdate` tells you when.
 
-After an update, `sevupdate` may say that some of your configs differ from the
-new defaults. That only means you (or an older version) changed them:
+New defaults reach the files you never touched by themselves. What you edited by
+hand is left alone, and `sev doctor` lists it:
 
 ```sh
 sevconfig status          # which configs differ
@@ -61,7 +62,7 @@ first line.
 Two rules make this safe: a file you changed by hand is never overwritten
 (`sevconf apply` says which, `--force` overrides), and if Sway refuses a
 change the previous files come back by themselves. `sevsettings` (Super+Comma)
-is the same thing with menus.
+is the same thing in a window.
 
 ## Make it yours
 
@@ -100,7 +101,8 @@ under "your own bindings".
   from it. `sevsettings --menu` is the old quick menu if you prefer the
   keyboard.
 - **Colours:** `sev theme` lists the themes and `sev theme apply ash` switches
-  one. Every generated file changes at once, and `sevconf undo` steps back.
+  one. The bar, the menus and open terminals change at once, GTK programs when
+  they next start, and `sevconf undo` steps back.
   `sevtheme save mine` keeps your own colours.
 - **The bar shows what you want to see.** Super+Comma → Bar has a row of
   buttons for each reading, and any number of them may be down: processor in
@@ -146,7 +148,8 @@ under "your own bindings".
   in `/usr/share/severian/schema`.
 - **Keyboard layout:** Super+F2 (remembered). For the console and the login
   screen: `sudo localectl set-keymap de-latin1`.
-- **Wallpaper:** `output * bg /path/to/image.png fill` in a `config.d` file.
+- **Wallpaper:** Super+Comma → Appearance, or
+  `sevconf set look.wallpaper ~/Pictures/image.png`.
 - **Default apps:** `~/.config/mimeapps.list`.
 
 ## Screenshots

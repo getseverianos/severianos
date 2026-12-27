@@ -23,9 +23,10 @@ Sway does not need Vulkan, so the desktop works fine.
 
 | machine | graphics | result | notes |
 |---|---|---|---|
-| QEMU/KVM, virtio-vga | virtio (llvmpipe) | works | installed: UEFI+ext4, UEFI+btrfs+LUKS2, BIOS+ext4; signed update via `sevupdate` |
+| QEMU/KVM, virtio-vga | virtio (llvmpipe) | works | installed: UEFI+ext4, UEFI+btrfs+LUKS2, BIOS+ext4; signed update via `sevupdate`; with 0.9.0 on btrfs a snapshot started from the boot menu and kept with `sev rollback` |
 | HP desktop, AMD A10-6700 (Richland) | HD 8670D, `radeon` | live medium works | no Vulkan; `k10temp` reports no real temperature, so the bar hides it |
-| Lenovo ThinkPad T440p, i5-4300M, 8 GB | Intel HD 4600, `i915` | **installed, everything works** | UEFI+ext4. Wi-Fi, battery, temperature (`coretemp`), Bluetooth, brightness keys, audio, lid → suspend → lock, browser. Under 600 MB RAM after login, 4.3 GB on disk. Firmware: set "UEFI only" and CSM off, otherwise the stick boots in legacy mode. A harmless `usb 1-7 … error -71` appears at boot (an internal USB device). |
+| HP Z8 workstation | Nvidia | **does not start** | expected, see above |
+| Lenovo ThinkPad T440p, i5-4300M, 8 GB | Intel HD 4600, `i915` | **installed, everything works** | UEFI+ext4. Wi-Fi, battery, temperature (`coretemp`), Bluetooth, brightness keys, audio, lid → suspend → lock, browser. The machine SeverianOS is built on and used on every day. Firmware: set "UEFI only" and CSM off, otherwise the stick boots in legacy mode. A harmless `usb 1-7 … error -71` appears at boot (an internal USB device). |
 
 Add your machine: model, graphics driver (`sevfetch` shows it), boot mode,
 what worked, what did not.

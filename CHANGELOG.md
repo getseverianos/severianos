@@ -1,19 +1,23 @@
 # Changelog
 
-## Unreleased
+## 0.9.1 — 2026-12-27
 
 - File dialogs, Thunar, the volume control and every other GTK program wear
   the theme. They were white on every installation: we asked for a dark
   Adwaita by a name GTK 3 does not have, and it quietly took the light one
 - `look.ui_font`, the icon and the cursor theme reach GTK 3 programs, which
   on Wayland read them from somewhere else than we wrote them
+- Home and Recent in Thunar's side pane are visible: their icons were dark on
+  dark, and now take the colour of the text
 - Clicking into a text field in the settings window and leaving it again
   no longer writes its value down as yours. It kept updates from changing it
 - A setting put back to its default leaves `user.toml` instead of being
   pinned there
 - The order of the modules in the bar can be changed with the mouse, and a
   module can move to another side. The text field for it had never worked
-- A new website and README
+- Text on a button of the accent colour is readable in Ash
+- `sevupdate --help` explains itself instead of starting an update
+- A new website and README, and the documentation checked against the system
 
 ## 0.9.0 — 2026-12-27
 

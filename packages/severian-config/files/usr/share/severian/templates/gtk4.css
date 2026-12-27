@@ -4,13 +4,13 @@
  * is to say. Programs read this when they start.
  */
 @define-color accent_bg_color #{{look.accent}};
-@define-color accent_fg_color #{{look.text_bright}};
+@define-color accent_fg_color #{{look.on_accent}};
 @define-color accent_color #{{look.accent_bright}};
 @define-color destructive_bg_color #{{look.accent}};
-@define-color destructive_fg_color #{{look.text_bright}};
+@define-color destructive_fg_color #{{look.on_accent}};
 @define-color destructive_color #{{look.accent_bright}};
 @define-color error_bg_color #{{look.accent}};
-@define-color error_fg_color #{{look.text_bright}};
+@define-color error_fg_color #{{look.on_accent}};
 @define-color error_color #{{look.accent_bright}};
 @define-color warning_bg_color #{{look.gold}};
 @define-color warning_fg_color #{{look.bg}};

@@ -26,6 +26,11 @@ if [[ ${1:-} == --count ]]; then
     exit 0
 fi
 
+case ${1:-} in
+    ''|--wait) ;;
+    *) sed -n '2,5s/^# \{0,1\}//p' "$0"; [[ $1 == -h || $1 == --help ]]; exit ;;
+esac
+
 wait=0
 [[ ${1:-} == --wait ]] && { wait=1; shift; }
 

@@ -22,6 +22,7 @@ About 10 GB of free space. Never build in `/tmp` (it is RAM on most systems).
 | `check`    | every dependency of every package exists in the Arch repos        |
 | `packages` | `makepkg` builds each folder in `packages/` into `build/repo/`    |
 | `repo`     | `repo-add` creates the `[severian]` repo database                 |
+| `verify`   | checks what would go out, see below                               |
 | `iso`      | copies `iso/` to `build/profile/`, wires in the repo, runs `mkarchiso` |
 | `publish`  | uploads the signed repo to github.com/getseverianos/packages      |
 | `release`  | tags `v$(cat VERSION)` and creates a draft GitHub release with the ISO |
@@ -77,7 +78,7 @@ Rule of thumb: anything an installed system needs goes into a **package**.
 ```
 
 `publish` runs this by itself; run it on its own while you are still working.
-It refuses to let three mistakes out of the door:
+It refuses to let these mistakes out of the door:
 
 - **a file another package owns.** This is what broke 0.3.1: we shipped
   `/etc/xdg/reflector/reflector.conf`, which belongs to `reflector`, and every

@@ -4,9 +4,9 @@
 
 | what                    | where                                               | visibility |
 |-------------------------|-----------------------------------------------------|------------|
-| source code             | github.com/getseverianos/severianos                 | private until 0.1 |
+| source code             | github.com/getseverianos/severianos                 | public     |
 | package repo (binaries) | github.com/getseverianos/packages, release `x86_64` | public     |
-| ISO releases            | github.com/getseverianos/severianos/releases        | with 0.1   |
+| ISO releases            | github.com/getseverianos/severianos/releases        | public     |
 
 The package repo has to be public from the start: pacman cannot download
 release files from a private repository.
@@ -60,9 +60,10 @@ fingerprint into `severian-revoked`, create a new key, ship both in a new
 ## Publishing packages
 
 ```sh
-./build.sh packages && ./build.sh repo     # build and sign
-./build.sh publish                         # upload to getseverianos/packages
+./build.sh packages && ./build.sh repo && ./build.sh publish
 ```
+
+Always as one chain: if building or signing fails, nothing half-done goes out.
 
 `publish` uploads the packages, their signatures and `severian.db` / `.files`
 (as real files – GitHub release assets cannot be symlinks), and deletes assets
@@ -86,11 +87,14 @@ pacman refuses to update when a configured repo is unreachable.
 ## A release
 
 1. Raise versions in the changed PKGBUILDs, update `CHANGELOG.md`.
-2. `./build.sh all && ./build.sh publish`
+   The changelog needs a heading `## X.Y.Z — YYYY-MM-DD`. Change `VERSION`, and
+   raise `pkgrel` of `severian-branding`: it carries the version.
+2. `./build.sh all`, commit.
 3. Test: `scripts/vm.sh install` (UEFI and BIOS), then real hardware.
-4. `git tag v0.x.y && git push --tags`
-5. Create a GitHub release in `getseverianos/severianos` with the ISO,
-   `.sha256`, `.b2` and `.sig`.
+4. `./build.sh publish && ./build.sh release` tags the commit and uploads the
+   ISO, `.sha256`, `.b2` and `.sig` into a draft.
+5. `gh release edit vX.Y.Z --draft=false --latest`, then `git push`, which also
+   puts the website online.
 
 ## Arch Linux trademark
 

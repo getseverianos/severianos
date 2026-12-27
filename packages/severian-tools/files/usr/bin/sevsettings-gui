@@ -1324,6 +1324,14 @@ def apply_css(Gtk, Gdk, by_key):
         s = by_key.get(key)
         return s.value if s and s.value else fallback
 
+    def on_accent(accent, bright, dark):
+        """Text on the accent: bright, unless the accent is that bright (as in sevconf)."""
+        def lum(h):
+            c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        return bright if (lum(bright) + 0.05) / (lum(accent) + 0.05) >= 3 else dark
+
     css = ("""
     window { background: #%(bg)s; color: #%(text)s; }
     .sheader { padding: 10px 14px; background: #%(surface)s;
@@ -1365,10 +1373,10 @@ def apply_css(Gtk, Gdk, by_key):
     }
     button:hover, combobox button:hover { background-color: #%(surface)s;
                                           color: #%(bright)s; }
-    button:checked { background-color: #%(accent)s; color: #%(bright)s; }
+    button:checked { background-color: #%(accent)s; color: #%(on_accent)s; }
     .sheader entry { min-height: 26px; }
     popover, popover.background { background: #%(surface)s; border-color: #%(muted2)s; }
-    selection { background-color: #%(accent)s; color: #%(bright)s; }
+    selection { background-color: #%(accent)s; color: #%(on_accent)s; }
     switch { background-image: none; background-color: #%(surface2)s;
              border: 1px solid #%(muted2)s; }
     switch:checked { background-color: #%(accent)s;
@@ -1390,6 +1398,8 @@ def apply_css(Gtk, Gdk, by_key):
         "muted": v("look.muted", "6f6a62"),
         "muted3": v("look.muted3", "8a857c"),
         "accent": v("look.accent", "b5523b"),
+        "on_accent": on_accent(v("look.accent", "b5523b"),
+                               v("look.text_bright", "e6e1d8"), v("look.bg", "121214")),
         "accent_bright": v("look.accent_bright", "d06a50"),
         "gold": v("look.gold", "c9a66b"),
         "muted2": v("look.muted2", "46444a"),

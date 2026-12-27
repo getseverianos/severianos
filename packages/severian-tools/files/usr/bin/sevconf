@@ -300,6 +300,19 @@ derive() {
         function css(h, n) {
             return n >= 100 ? "#" h : "rgba(" chan(h, 1) ", " chan(h, 3) ", " chan(h, 5) ", " dec(n) ")"
         }
+        function lum(h,   i, c, l) {
+            for (i = 1; i <= 5; i += 2) {
+                c = chan(h, i) / 255
+                c = c <= 0.03928 ? c / 12.92 : exp(2.4 * log((c + 0.055) / 1.055))
+                l += c * (i == 1 ? 0.2126 : i == 3 ? 0.7152 : 0.0722)
+            }
+            return l
+        }
+        # text on the accent: bright, unless the accent itself is that bright
+        function on_accent(   t, a) {
+            t = lum(V["look.text_bright"]); a = lum(V["look.accent"])
+            return (t + 0.05) / (a + 0.05) >= 3 ? V["look.text_bright"] : V["look.bg"]
+        }
         function glass(   g, on, bar, term, flt, note, menu, bd, own) {
             g = V["look.glass"]; on = (g != "off")
             bar  = pct("look.bar_alpha",    g == "full" ? 38 : g == "subtle" ? 65 : 100)
@@ -309,6 +322,7 @@ derive() {
             menu = V["look.menu_alpha"]
             if (menu == "ee" && g == "full") menu = "e4"
 
+            print "look.on_accent\t" on_accent()
             print "look.bar_bg\t"    css(V["look.bg"], bar)
             print "look.bar_edge\t"  (on ? css(V["look.text_bright"], g == "full" ? 18 : 12) : "#" V["look.line"])
             print "look.bar_sheen\t" (on ? "background-image: linear-gradient(to bottom, " \

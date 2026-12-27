@@ -23,6 +23,11 @@ Terminal colours (ANSI 0–15):
 The console (TTY) uses the same palette through `vt.default_red/grn/blu`
 kernel parameters.
 
+This is Fuligin, the default. Ember, Ash and Fuligin Deep give the same roles
+other values; they are in `/usr/share/severian/themes`. A colour is never
+written into a tool: terminal programs use the sixteen above, everything else
+gets it from `sevconf`.
+
 ## Type
 
 - **JetBrains Mono** — bar, terminal, launcher, notifications
@@ -38,6 +43,7 @@ Ring and horizon in *text*, the ember in *ember*. Source:
 
 1. One accent colour. If two things glow, neither does.
 2. Labels are lowercase words (`cpu 3%`, `vol 40%`), not icons.
-3. No rounded corners, no shadows, no transparency except the launcher.
+3. No shadows. Windows have square corners, menus and popups small round ones.
+   Nothing is translucent unless `look.glass` is on.
 4. Every tool speaks the same language: `●` marks SeverianOS output.
 5. If a value cannot be trusted (a broken sensor), show nothing.

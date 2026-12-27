@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SeverianOS: defaults for Thunar. What you change in Thunar goes into your
+     own ~/.config/xfce4 and wins over this. -->
+<channel name="thunar" version="1.0">
+  <!-- Adwaita has "Home" and "Recent" only as dark symbols, invisible on a dark
+       side pane. As symbolic icons they take the colour of the text. -->
+  <property name="misc-symbolic-icons-in-sidepane" type="bool" value="true"/>
+</channel>

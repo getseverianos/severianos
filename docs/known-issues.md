@@ -39,7 +39,8 @@ What it does not do, or not yet — read this before you install.
 
 ## Hardware
 
-- **Nvidia:** not supported, not tested.
+- **Nvidia:** not supported. On the one machine we tried, the live medium did
+  not reach the desktop.
 - **AMD graphics before GCN** (Radeon HD 2000–6000, APUs like the A10-6700):
   the `radeon` driver has **no Vulkan**. The desktop works (OpenGL); some games
   and apps that need Vulkan will not.
