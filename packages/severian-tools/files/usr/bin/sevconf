@@ -99,6 +99,7 @@ parse_file() {
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
             gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
             if (v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
+            if ((k "=" v) in R) next
             if (k in R) { if (N[k] == "") next; k = N[k] }
             print k "\t" v
         }' "$1"
@@ -119,6 +120,8 @@ migrate() {
         }
         {
             p = index($0, "="); k = substr($0, 1, p - 1); gsub(/[[:space:]]/, "", k)
+            v = substr($0, p + 1); gsub(/^[[:space:]]*"?|"?[[:space:]]*$/, "", v)
+            if (p > 0 && ((k "=" v) in R)) next
             if (p > 0 && k !~ /^#/ && (k in R)) {
                 if (N[k] != "") print N[k] " " substr($0, p)
                 next
@@ -344,6 +347,17 @@ derive() {
 
 value_of() { awk -F'\t' -v k="$1" '$1 == k { print $2 }' "$tmp/map"; }
 
+# what a setting would be without a line in this file
+value_without() {   # KEY FILE
+    local v
+    if [[ $2 == "$USRFILE" ]] && has_key "$SYSFILE" "$1"; then
+        v=$(parse_file "$SYSFILE" | awk -F'\t' -v k="$1" '$1 == k { v = $2 } END { print v }')
+    else
+        v=$(field "$1" 3)
+    fi
+    printf '%s' "$v"
+}
+
 has_key() { awk -F'\t' -v k="$2" '$1 == k { found = 1 } END { exit !found }' <(parse_file "$1"); }
 
 source_of() {
@@ -457,8 +471,9 @@ shipped_once() {
         '$1 == h && $2 == p { found = 1 } END { exit !found }' "$KNOWN"
 }
 
-# changes whenever an update changes what we generate
-fingerprint() { cat "$SCHEMA" "$TARGETS" "$TPL"/* 2>/dev/null | sha256sum | cut -d' ' -f1; }
+# changes whenever an update changes what we generate; this script decides
+# some of it too, and so do the retired names and values
+fingerprint() { cat "$SCHEMA" "$TARGETS" "$RENAMED" "$TPL"/* "$0" 2>/dev/null | sha256sum | cut -d' ' -f1; }
 
 # ── render everything into $tmp/new, pristine into $tmp/old_default ──
 prepare() {
@@ -501,6 +516,19 @@ cmd_get() {
     value_of "$1"
 }
 
+drop_key() {   # FILE KEY
+    awk -v k="$2" '
+        {
+            p = index($0, "=")
+            if (p > 0) {
+                key = substr($0, 1, p - 1)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", key)
+                if (key == k) next
+            }
+            print
+        }' "$1" > "$1.new" && mv "$1.new" "$1"
+}
+
 cmd_set() {
     [[ $# -ge 2 ]] || die "sevconf set KEY VALUE"
     local k=$1 v=$2 type scope file
@@ -519,7 +547,11 @@ cmd_set() {
     [[ -f $file ]] || printf '# SeverianOS settings. One dotted key per line.\n' > "$file"
     migrate "$file"
     local quoted; quoted=$(quote_for "$type" "$v")
-    if has_key "$file" "$k"; then
+    if [[ $v == "$(value_without "$k" "$file")" ]]; then
+        # The default needs no line. Written down it would stay as it is today,
+        # and no update could ever improve it.
+        drop_key "$file" "$k"
+    elif has_key "$file" "$k"; then
         awk -v k="$k" -v line="$k = $quoted" '
             {
                 p = index($0, "=")
@@ -547,16 +579,7 @@ cmd_unset() {
     [[ -f $file ]] || die "nothing set in ${file/#$HOME/\~}"
     migrate "$file"
     has_key "$file" "$k" || die "$k is not set in ${file/#$HOME/\~}"
-    awk -v k="$k" '
-        {
-            p = index($0, "=")
-            if (p > 0) {
-                key = substr($0, 1, p - 1)
-                gsub(/^[[:space:]]+|[[:space:]]+$/, "", key)
-                if (key == k) next
-            }
-            print
-        }' "$file" > "$file.new" && mv "$file.new" "$file"
+    drop_key "$file" "$k"
     say "$k is back to its default"
     (( noapply )) || cmd_apply
 }

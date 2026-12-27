@@ -7,6 +7,10 @@
   Adwaita by a name GTK 3 does not have, and it quietly took the light one
 - `look.ui_font`, the icon and the cursor theme reach GTK 3 programs, which
   on Wayland read them from somewhere else than we wrote them
+- Clicking into a text field in the settings window and leaving it again
+  no longer writes its value down as yours. It kept updates from changing it
+- A setting put back to its default leaves `user.toml` instead of being
+  pinned there
 - The order of the modules in the bar can be changed with the mouse, and a
   module can move to another side. The text field for it had never worked
 - A new website and README

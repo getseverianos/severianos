@@ -645,7 +645,8 @@ def run_gui():
             guard = [False]
 
             def on_typed(entry):
-                if not guard[0]:
+                # leaving a field one only looked at is not a choice
+                if not guard[0] and entry.get_text() != str(s.value or ""):
                     queue(s.key, entry.get_text())
 
             w.connect("activate", on_typed)
@@ -761,7 +762,8 @@ def run_gui():
         guard = [False]
 
         def on_activate(entry):
-            if not guard[0]:
+            # leaving a field one only looked at is not a choice
+            if not guard[0] and entry.get_text() != str(s.value or ""):
                 queue(s.key, entry.get_text())
 
         w.connect("activate", on_activate)
