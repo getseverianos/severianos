@@ -179,11 +179,18 @@ fi
 
 # ── filesystem & encryption ────────────────────────────────────────
 section "Filesystem"
-printf '  %s1%s  ext4   %ssimple and robust (recommended for old disks)%s\n' "$B" "$R" "$M" "$R"
-printf '  %s2%s  btrfs  %sa snapshot before every update%s\n' "$B" "$R" "$M" "$R"
+printf '  %s1%s  btrfs  %sa snapshot before every update, startable from the boot menu%s\n' "$B" "$R" "$M" "$R"
+printf '  %s2%s  ext4   %ssimple, needs the least space, no snapshots%s\n' "$B" "$R" "$M" "$R"
+# Snapshots keep old files alive. On a small disk that is the space the next
+# update needs, so there ext4 is the better answer.
+suggest=1
+if (( size < 32 * 1024**3 )); then
+    suggest=2
+    note "this disk is small, so ext4 is the better choice here"
+fi
 while :; do
-    ask n "Filesystem" "1"
-    case $n in 1|ext4) FS=ext4; break ;; 2|btrfs) FS=btrfs; break ;; esac
+    ask n "Filesystem" "$suggest"
+    case $n in 1|btrfs) FS=btrfs; break ;; 2|ext4) FS=ext4; break ;; esac
 done
 
 LUKS=0

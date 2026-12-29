@@ -10,13 +10,16 @@ live=0; [[ -d /run/archiso ]] && live=1
 e=$'\e[31m'; b=$'\e[33m'; g=$'\e[32m'; m=$'\e[90m'; r=$'\e[0m'
 
 # --- hardware check --------------------------------------------------------
+driver() { for c in /sys/class/drm/card[0-9]/device/driver; do basename "$(readlink -f "$c")"; done 2>/dev/null | head -n1; }
+accelerated() { [[ $(driver) == @(i915|xe|amdgpu|radeon) ]]; }
+
 hw() {
     local gpu drv vk va bat ram
     yes_() { printf '  %s✓%s %-14s %s\n' "$g" "$r" "$1" "$2"; }
     no_()  { printf '  %s–%s %-14s %s\n' "$b" "$r" "$1" "$2"; }
 
     gpu=$(lspci 2>/dev/null | sed -n 's/.*\(VGA\|Display\|3D\)[^:]*: //p' | head -n1)
-    drv=$(for c in /sys/class/drm/card[0-9]/device/driver; do basename "$(readlink -f "$c")"; done 2>/dev/null | head -n1)
+    drv=$(driver)
     ram=$(free -g | awk '/^Mem:/ {print $2 + 1}')
     printf '  %-16s %s\n' "graphics" "${gpu:-unknown}  (${drv:-?})"
     printf '  %-16s %s GB\n\n' "memory" "$ram"
@@ -73,14 +76,22 @@ setup() {
     read -rp "     warmer colours from 20:00 to 07:00? [y/N] " a
     [[ $a == [yY]* ]] && sevnight auto >/dev/null
 
-    printf '\n  %s4%s  updates\n' "$e" "$r"
+    printf '\n  %s4%s  Sev\n' "$e" "$r"
+    if accelerated; then
+        read -rp "     let him live in the background of empty workspaces? [Y/n] " a
+        [[ -z $a || $a == [yY]* ]] && sevconf set look.live sev >/dev/null
+    else
+        printf '     he lives at the left end of the bar\n'
+    fi
+
+    printf '\n  %s5%s  updates\n' "$e" "$r"
     read -rp "     update the system now? [Y/n] " a
     [[ -z $a || $a == [yY]* ]] && sevupdate
 
-    printf '\n  %s5%s  the keys you need\n\n' "$e" "$r"
+    printf '\n  %s6%s  the keys you need\n\n' "$e" "$r"
     printf '     super + enter     terminal\n     super + d         apps\n'
     printf '     super + comma     settings\n     super + f1        all shortcuts\n'
-    printf '     click the ember   (top left) menu\n\n'
+    printf '     click Sev         what he sees; right-click for his menu\n\n'
     printf '  %sopen this again any time: sev welcome%s\n' "$m" "$r"
     printf '\n  %spress any key to close%s' "$m" "$r"; read -rsn1
 }
@@ -99,6 +110,7 @@ if snap=$(sevsnap current 2>/dev/null); then
     exit 0
 fi
 if (( live )); then
+    accelerated && sevconf set look.live sev >/dev/null 2>&1
     sleep 2
     notify-send -a SeverianOS "Welcome to SeverianOS" \
         $'super + enter   terminal\nsuper + d       apps\nsuper + f1      all shortcuts\n\nto install: super + d → Install SeverianOS'

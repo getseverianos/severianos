@@ -41,6 +41,7 @@
 #include "scenes.h"
 
 #define TICK 40              /* ms between pictures: 25 a second */
+#define SLOWEST 100          /* and on a slow machine never fewer than 10 */
 #define NAP_SEV 180          /* seconds without the pointer until it rests */
 #define NAP_GALAXY 600
 #define ASK 300              /* seconds between two looks at how the system is doing */
@@ -67,6 +68,8 @@ typedef struct Out {
     Page page[2];
     uint8_t *was;            /* the tiles the last picture touched */
     int cols, rows, ready, covered, still;
+    int tick;                /* ms between pictures on this machine */
+    float cost;              /* processor time one picture takes, in ms */
     double last, seen;       /* last picture, last sign of somebody */
     Scene scene;
 } Out;
@@ -135,7 +138,14 @@ static int at_pointer(const Out *o, float *x, float *y) {
     return 1;
 }
 
+static double worked(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
+}
+
 static void draw(Out *o) {
+    double begun = worked();
     int W = o->scene.W, H = o->scene.H;
     /* Sway usually hands the first page back at once, and then the second one
        is never made: eight megabytes that a full HD screen does not need. */
@@ -145,7 +155,7 @@ static void draw(Out *o) {
     double t = now();
     /* A busy machine draws fewer pictures. The springs need small steps, but
        falling asleep must not take three times as long because of that. */
-    float real = o->last ? cl(t - o->last, .001f, .5f) : TICK / 1000.f, dt = fminf(real, .06f);
+    float real = o->last ? cl(t - o->last, .001f, .5f) : TICK / 1000.f, dt = fminf(real, .10f);
     o->last = t;
 
     int nap = kind == SEV ? NAP_SEV : NAP_GALAXY;
@@ -179,6 +189,12 @@ static void draw(Out *o) {
     wl_callback_add_listener(o->frame, &frame_l, o);
     p->busy = 1;
     wl_surface_commit(o->surf);
+
+    /* An old processor gets fewer pictures rather than more work: he takes an
+       eighth of one core at most, until ten pictures a second are the limit. */
+    float ms = worked() - begun;
+    o->cost += (ms - o->cost) * (o->cost > 0 ? .1f : 1);
+    o->tick = cl(o->cost * 8, TICK, SLOWEST);
 }
 
 static int resting(const Out *o) { return o->still > 25; }
@@ -662,10 +678,11 @@ int main(int argc, char **argv) {
         for (Out *o = outs; o; o = o->next) {
             if (!o->ready || resting(o) || o->frame) continue;   /* no frame back: nobody is looking */
             if (kind == SEV && t - mood_at > ASK) mood_ask();
-            int left = o->last ? TICK - (int)((t - o->last) * 1000) : 0;
+            int tick = o->tick ? o->tick : TICK;
+            int left = o->last ? tick - (int)((t - o->last) * 1000) : 0;
             if (left <= 0) {
                 draw(o);
-                left = TICK;
+                left = tick;
             }
             if (wait < 0 || left < wait) wait = left;
         }

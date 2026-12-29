@@ -13,14 +13,16 @@ What it does not do, or not yet — read this before you install.
   UEFI. Many computers boot USB sticks in legacy mode by default — set
   "UEFI only" (CSM off) in the firmware setup. The installer tells you when it
   started in BIOS mode.
+- **The disk needs at least 12 GB,** and the processor has to be 64-bit.
 - **The live medium needs a network** for installing (packages are downloaded).
 - **The live medium starts with a US keyboard.** The installer asks for your
   layout first and switches to it before you type any password.
 
 ## Snapshots
 
-- **Only on btrfs.** On ext4, the installer's default, there is no way back
-  from an update except installing older packages by hand.
+- **Only on btrfs,** the installer's default. On ext4, which it suggests for
+  disks under 32 GB, there is no way back from an update except installing
+  older packages by hand.
 - **`/home` is not part of a snapshot.** A program that has already converted
   its files for a newer version may complain in an older system.
 - **A snapshot started from the boot menu is for looking and leaving.**

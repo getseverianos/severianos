@@ -245,7 +245,7 @@ footer p { max-width: 70ch; margin: 0 0 8px; }
     </div>
   </div>
   <video class="film" id="film" src="img/sev.mp4" poster="img/sev.jpg" width="1280" height="720" muted loop playsinline preload="metadata" aria-label="Sev as the background: a large face made of characters follows the pointer, then a terminal opens and he falls asleep behind it"></video>
-  <p class="under">He can also be the background. He watches the pointer, likes to be stroked, and goes to sleep when you open a window. It is off until you run <code>sevconf set look.live sev</code>.</p>
+  <p class="under">He can also be the background. He watches the pointer, likes to be stroked, and goes to sleep when you open a window. The first login asks whether you want that; later it is <code>sevconf set look.live sev</code>.</p>
 </section>
 
 <section id="files">
@@ -323,7 +323,7 @@ footer p { max-width: 70ch; margin: 0 0 8px; }
       <li>Download the ISO and the <code>.sha256</code> file from the <a href="https://github.com/getseverianos/severianos/releases/latest">latest release</a>.</li>
       <li>Check it and write it to a USB stick. This erases the stick.</li>
       <li>Start from the stick. What comes up is the whole desktop.</li>
-      <li>Press Super+D and choose Install SeverianOS. Take btrfs if you want the snapshots.</li>
+      <li>Press Super+D and choose Install SeverianOS. btrfs is the default and gives you the snapshots.</li>
     </ol>
 <pre class="term"><s># is the download complete?</s>
 sha256sum -c severianos-*.iso.sha256
@@ -332,7 +332,7 @@ sha256sum -c severianos-*.iso.sha256
 lsblk -o NAME,SIZE,MODEL,TRAN
 
 <s># write it, with your stick in place of sdX</s>
-sudo dd if=severianos-0.9.1-x86_64.iso of=/dev/sdX \
+sudo dd if=severianos-0.9.2-x86_64.iso of=/dev/sdX \
   bs=4M oflag=direct conv=fsync status=progress</pre>
   </div>
   <p class="under">Then: <a href="https://github.com/getseverianos/severianos/blob/main/docs/getting-started.md">the first steps</a></p>

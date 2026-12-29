@@ -118,10 +118,11 @@ The installer takes a whole disk and needs a network. There is no dual boot.
    and check it: `sha256sum -c severianos-*.iso.sha256`
 2. Find your USB stick with `lsblk -o NAME,SIZE,MODEL,TRAN` and write the ISO to
    it. This erases the stick:
-   `sudo dd if=severianos-0.9.1-x86_64.iso of=/dev/sdX bs=4M oflag=direct conv=fsync status=progress`
+   `sudo dd if=severianos-0.9.2-x86_64.iso of=/dev/sdX bs=4M oflag=direct conv=fsync status=progress`
 3. Switch Secure Boot off and start from the stick. The live system is the whole
    desktop, so look around first.
-4. Super+D, then **Install SeverianOS**. Take btrfs if you want the snapshots.
+4. Super+D, then **Install SeverianOS**. btrfs is the default and
+   gives you the snapshots.
 
 `sevinstall --dry-run` asks everything and changes nothing.
 

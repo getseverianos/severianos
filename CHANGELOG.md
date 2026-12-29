@@ -1,11 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.9.2 — 2026-12-29
 
+- The installer suggests btrfs, so updates can be taken back. On disks under
+  32 GB it suggests ext4, because snapshots need space
+- The first login asks whether Sev should live in the background, and on the
+  live medium he does
 - A living background made of characters: Sev, who blinks and follows the
   pointer, or a galaxy. `sevconf set look.live sev`, or Super+Comma →
   Appearance. It moves only on an empty workspace; with a window open it
-  stands still and uses no processor time. Off by default
+  stands still and uses no processor time. On a slow processor it draws
+  fewer pictures. Off unless you choose it
 - With two screens it does not keep clicks and dropped windows from the empty
   one. Sev follows the pointer wherever it is, also over a window on another
   screen (Sway 1.11 or later), and does not have to be clicked first
