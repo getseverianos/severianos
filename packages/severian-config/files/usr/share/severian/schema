@@ -55,7 +55,7 @@ look.notify_alpha  | int    | 0  | user | notification opacity in percent, 0 = f
 look.backdrop      | enum:auto,picture,gradient | auto | user | your picture or a gradient from the palette; auto = gradient with glass
 # Something alive behind it all: Sev, or a galaxy, drawn in characters by
 # sevlive on top of the backdrop. It moves only while a workspace is empty.
-look.live          | enum:off,sev,galaxy | off | user | a living background on empty workspaces
+look.live          | enum:off,sev,galaxy | off | user | a living background on empty workspaces; Sev then leaves the bar
 look.gtk_theme     | string | adw-gtk3-dark | user | GTK theme
 look.icon_theme    | string | Adwaita | user | icon theme
 look.cursor_theme  | string | Adwaita | user | cursor theme
@@ -81,7 +81,7 @@ look.font_rgba     | enum:rgb,bgr,vrgb,vbgr,none  | rgb    | user | subpixel ord
 # Sev is the face at the left end of the bar: the one place that knows how
 # the whole system is doing. He never speaks unasked — the mood is the
 # message, the words are in the tooltip and in `sev`.
-sev.face           | bool | true | user | show Sev at the left end of the bar
+sev.face           | bool | true | user | show Sev at the left end of the bar; not while he is the background
 sev.mood           | enum:still,subtle,lively | subtle | user | how much Sev moves
 sev.size           | enum:small,normal,large | normal | user | how big Sev is in the bar; large wants bar.height 30 or more
 sev.ram_warn       | int  | 900  | user | MiB in use after login before sev doctor mentions it

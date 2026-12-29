@@ -232,7 +232,10 @@ derive() {
                 }
             return "[" out "]"
         }
-        function on(m,   v) { if (!(m in S)) return 1; v = V["bar." S[m]]; return v != "off" && v != "false" }
+        # There is one Sev. While he is the background he is not in the bar.
+        function on(m,   v) {
+            if (m == "custom/sev") return V["sev.face"] != "false" && V["look.live"] != "sev"
+            if (!(m in S)) return 1; v = V["bar." S[m]]; return v != "off" && v != "false" }
         function bar(   i, n, a, b, id, net, sp) {
             split("cpu=cpu memory=ram custom/temp=temp disk=disk network=net bluetooth=bluetooth " \
                   "sway/language=layout pulseaudio=volume battery=battery custom/updates=updates " \

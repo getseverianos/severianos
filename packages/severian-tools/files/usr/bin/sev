@@ -399,6 +399,8 @@ case ${1:-} in
     help|keys) run_or_say sevhelp ;;
     menu)      menu ;;
     waybar)    waybar_json ;;
+    # for sevlive; "0" because asking for updates means asking the network
+    mood)      mood 0; echo "$MOOD" ;;
     pet)       draw happy "*glows a little brighter*" ;;
     mascot)
         mkdir -p "${CONF%/*}"; touch "$CONF"

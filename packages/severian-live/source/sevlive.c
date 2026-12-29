@@ -15,6 +15,9 @@
  * workspace, so a click does not focus it and a window cannot be dropped
  * there. So we take it only while every visible workspace is empty, when there
  * is nothing to drag, and pass clicks on. Otherwise the pointer goes through.
+ *
+ * What Sev knows he knows from Sway: which screen somebody works on, and that
+ * a window came or went. How the system is doing he asks "sev mood" for.
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -25,6 +28,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include <wayland-client.h>
@@ -35,6 +39,7 @@
 #define TICK 40              /* ms between pictures: 25 a second */
 #define NAP_SEV 180          /* seconds without the pointer until it rests */
 #define NAP_GALAXY 600
+#define ASK 300              /* seconds between two looks at how the system is doing */
 #define TILE 64              /* what moved is reported in squares of this size */
 
 /* The layer shell knows about popups of windows. We have none, and with this
@@ -49,6 +54,7 @@ typedef struct Out {
     struct wl_output *wl;
     char name[64];
     int scale, w, h;         /* w, h: as Sway counts, before the scale */
+    int x, y;                /* where the screen stands on the desk; only Sway's IPC knows */
     struct wl_surface *surf;
     struct zwlr_layer_surface_v1 *layer;
     struct wl_callback *frame;
@@ -67,7 +73,7 @@ static struct wl_seat *seat;
 static struct wl_pointer *mouse;
 static struct wl_surface *arrow;
 static struct wl_cursor_image *arrow_img;
-static Out *outs, *under;
+static Out *outs, *under, *busy;     /* under the pointer; where somebody works */
 static int kind;
 static int touch;            /* 1: we take the pointer */
 static volatile sig_atomic_t stop;
@@ -124,7 +130,9 @@ static void draw(Out *o) {
 
     int nap = kind == SEV ? NAP_SEV : NAP_GALAXY;
     int up = !o->covered && t - o->seen < nap;
+    if (up && o->scene.wake < .05f) o->scene.start = 1;
     o->scene.wake = cl(o->scene.wake + (up ? dt * 1.6f : -dt * .8f), 0, 1);
+    o->scene.tired = (t - o->seen) / nap;
     scene_draw(&o->scene, &p->pic, dt);
     /* a moment longer than the eyes need, so that everything has settled */
     o->still = up || o->scene.wake > 0 ? 0 : o->still + 1;
@@ -196,12 +204,13 @@ static void surface_free(Out *o) {
     free(o->was); free(o->scene.p);
     o->frame = NULL; o->layer = NULL; o->surf = NULL; o->was = NULL; o->scene.p = NULL; o->ready = 0;
     if (under == o) under = NULL;
+    if (busy == o) busy = NULL;
 }
 static void on_closed(void *d, struct zwlr_layer_surface_v1 *l) { (void)l; surface_free(d); }
 static const struct zwlr_layer_surface_v1_listener layer_l = { on_configure, on_closed };
 
 static void out_geometry(void *d, struct wl_output *w, int32_t a, int32_t b, int32_t c, int32_t e, int32_t f,
-                         const char *m, const char *n, int32_t t) { (void)d; (void)w; (void)a; (void)b; (void)c; (void)e; (void)f; (void)m; (void)n; (void)t; }
+                         const char *m, const char *n, int32_t t) { (void)d; (void)a; (void)b; (void)w; (void)c; (void)e; (void)f; (void)m; (void)n; (void)t; }
 static void out_mode(void *d, struct wl_output *w, uint32_t f, int32_t a, int32_t b, int32_t r) { (void)d; (void)w; (void)f; (void)a; (void)b; (void)r; }
 static void out_scale(void *d, struct wl_output *w, int32_t s) { (void)w; ((Out *)d)->scale = s; }
 static void out_name(void *d, struct wl_output *w, const char *n) { (void)w; snprintf(((Out *)d)->name, 64, "%s", n); }
@@ -221,6 +230,50 @@ static void out_done(void *d, struct wl_output *w) {
 }
 static const struct wl_output_listener output_l = { out_geometry, out_mode, out_done, out_scale, out_name, out_text };
 
+/* ── what Sev notices ──────────────────────────────────────────────────── */
+/* Every other screen turns towards the one where something is going on. */
+static void turn_heads(void) {
+    Out *at = under ? under : busy;
+    for (Out *o = outs; o; o = o->next) {
+        o->scene.to_x = o->scene.to_y = 0;
+        if (!at || at == o) continue;
+        float dx = (at->x + at->w / 2.f) - (o->x + o->w / 2.f), dy = (at->y + at->h / 2.f) - (o->y + o->h / 2.f);
+        float d = hypotf(dx, dy);
+        if (d < 1) continue;
+        o->scene.to_x = dx / d; o->scene.to_y = dy / d;
+    }
+}
+static void startle(void) {
+    for (Out *o = outs; o; o = o->next) if (o->ready && !o->covered) { o->scene.start = 1; rouse(o); }
+}
+
+/* "sev mood" runs next to us and is read when it has something to say. */
+static int mood_fd = -1;
+static pid_t mood_pid;
+static double mood_at;
+static void mood_ask(void) {
+    int p[2];
+    mood_at = now();
+    if (mood_fd >= 0 || pipe2(p, O_CLOEXEC)) return;
+    mood_pid = fork();
+    if (!mood_pid) {
+        signal(SIGTERM, SIG_DFL);
+        dup2(p[1], 1);
+        execlp("sev", "sev", "mood", (char *)NULL);
+        _exit(127);
+    }
+    close(p[1]);
+    if (mood_pid < 0) close(p[0]); else mood_fd = p[0];
+}
+static void mood_read(void) {
+    char b[32] = "";
+    ssize_t n = read(mood_fd, b, sizeof b - 1);
+    if (n > 0) for (Out *o = outs; o; o = o->next) o->scene.worried = !strncmp(b, "worried", 7);
+    close(mood_fd);
+    mood_fd = -1;
+    waitpid(mood_pid, NULL, 0);
+}
+
 /* ── the pointer ───────────────────────────────────────────────────────── */
 static void look_at(wl_fixed_t x, wl_fixed_t y) {
     if (!under) return;
@@ -233,20 +286,25 @@ static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_
     for (under = outs; under && under->surf != s; under = under->next) ;
     if (arrow) wl_pointer_set_cursor(p, serial, arrow, arrow_img->hotspot_x, arrow_img->hotspot_y);
     look_at(x, y);
+    turn_heads();
 }
 static void ptr_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
     (void)d; (void)p; (void)serial; (void)s;
     if (under) under->scene.mx = -1;
     under = NULL;
+    turn_heads();
 }
 static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)t; look_at(x, y); }
 static int ipc_say(uint32_t type, const char *body);
 static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {
-    (void)d; (void)p; (void)s; (void)t; (void)b;
+    (void)d; (void)p; (void)s; (void)t;
     char say[96];
     if (!under || !st) return;           /* what Sway does on an empty workspace */
     snprintf(say, sizeof say, "focus output \"%s\"", under->name);
     ipc_say(0, say);
+    /* the same three clicks he has always had in the bar */
+    if (kind == SEV && sev_at(&under->scene, under->scene.mx, under->scene.my))
+        ipc_say(0, b == 0x110 ? "exec sevface" : b == 0x111 ? "exec sev menu" : b == 0x112 ? "exec sevsettings" : "nop");
 }
 static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) { (void)d; (void)p; (void)t; (void)a; (void)v; }
 static const struct wl_pointer_listener pointer_l = { .enter = ptr_enter, .leave = ptr_leave, .motion = ptr_motion, .button = ptr_button, .axis = ptr_axis };
@@ -296,6 +354,15 @@ static void on_gone(void *d, struct wl_registry *r, uint32_t id) {
 }
 static const struct wl_registry_listener registry_l = { on_global, on_gone };
 
+/* Sway writes "change" first in every event. */
+static int change_is(const char *body, const char *what) {
+    const char *c = strstr(body, "\"change\"");
+    if (!c) return 0;
+    for (c += 8; *c == ' ' || *c == ':' || *c == '"'; c++) ;
+    size_t n = strlen(what);
+    return !strncmp(c, what, n) && c[n] == '"';
+}
+
 /* ── asking Sway which workspaces are empty ────────────────────────────── */
 static int ipc = -1, asked;
 
@@ -332,7 +399,7 @@ static void ipc_open(void) {
    depth two has "output", "visible" and "focus"; the last one is the list of
    what is on it, and an empty workspace has an empty list. */
 static void ipc_read(const char *s) {
-    int depth = 0, visible = 0, full = 0, any = 0;
+    int depth = 0, visible = 0, full = 0, any = 0, focused = 0, rect = 0, x = 0, y = 0;
     char key[24] = "", out[64] = "";
     for (; *s; s++) {
         if (*s == '"') {
@@ -350,21 +417,34 @@ static void ipc_read(const char *s) {
                 snprintf(key, sizeof key, "%.23s", word);
                 for (c++; *c == ' ' || *c == '\n'; c++) ;
                 if (!strcmp(key, "visible")) visible = *c == 't';
+                if (!strcmp(key, "focused")) focused = *c == 't';
                 if (!strcmp(key, "focus") && *c == '[') {
                     for (c++; *c == ' ' || *c == '\n'; c++) ;
                     full = *c != ']';
                 }
+            } else if (rect && *c == ':') {
+                if (!strcmp(word, "x")) x = atoi(c + 1);
+                if (!strcmp(word, "y")) y = atoi(c + 1);
             } else if (depth == 2 && !strcmp(key, "output")) { snprintf(out, sizeof out, "%s", word); key[0] = 0; }
         } else if (*s == '{' || *s == '[') {
-            if (++depth == 2) { visible = full = 0; out[0] = 0; }
+            if (++depth == 2) { visible = full = focused = x = y = 0; out[0] = key[0] = 0; }
+            rect = depth == 3 && !strcmp(key, "rect");
         } else if (*s == '}' || *s == ']') {
+            rect = 0;
             if (depth-- == 2 && visible) {
                 any |= full;
+                for (Out *o = outs; o; o = o->next) if (!strcmp(o->name, out)) { o->x = x; o->y = y; }
+                for (Out *o = outs; focused && o; o = o->next)
+                    if (!strcmp(o->name, out) && busy != o) {
+                        if (busy) for (Out *q = outs; q; q = q->next) q->scene.start = .8f;
+                        busy = o;
+                    }
                 for (Out *o = outs; o; o = o->next)
                     if (!strcmp(o->name, out) && o->covered != full) { o->covered = full; rouse(o); }
             }
         }
     }
+    turn_heads();
     /* Somebody is working, even if the pointer is on another screen. */
     for (Out *o = outs; o; o = o->next) if (o->ready && !o->covered) rouse(o);
     if (touch != !any) {
@@ -385,8 +465,8 @@ static void ipc_event(void) {
     if (h[1] == 1) { asked = 0; ipc_read(body); }
     else if (h[1] & 0x80000000u) {
         /* titles change all the time and never empty a workspace */
-        if (!strstr(body, "\"change\": \"title\"") && !strstr(body, "\"change\":\"title\"") && !asked)
-            asked = ipc_say(1, "");
+        if (change_is(body, "new") || change_is(body, "close") || change_is(body, "urgent")) startle();
+        if (!change_is(body, "title") && !asked) asked = ipc_say(1, "");
     }
     free(body);
     return;
@@ -421,7 +501,11 @@ static int take_over(const char *me) {
             fclose(f);
         }
         if (!strcmp(comm, "sevlive\n")) {
-            if (!strcmp(was, me)) return 0;
+            /* an update has replaced the program under its feet: then we go on */
+            char exe[256] = "";
+            snprintf(p, sizeof p, "/proc/%d/exe", pid);
+            if (readlink(p, exe, sizeof exe - 1) < 0) exe[0] = 0;
+            if (!strcmp(was, me) && !strstr(exe, " (deleted)")) return 0;
             kill(pid, SIGTERM);
         }
     }
@@ -486,6 +570,7 @@ int main(int argc, char **argv) {
     /* outputs that were announced before the layer shell was */
     for (Out *o = outs; o; o = o->next) if (!o->surf) wl_display_roundtrip(dpy);
     for (Out *o = outs; o; o = o->next) if (!o->surf) out_done(o, o->wl);
+    mood_at = -2 * ASK;
     ipc_open();
 
     while (!stop) {
@@ -493,6 +578,7 @@ int main(int argc, char **argv) {
         double t = now();
         for (Out *o = outs; o; o = o->next) {
             if (!o->ready || resting(o) || o->frame) continue;   /* no frame back: nobody is looking */
+            if (kind == SEV && t - mood_at > ASK) mood_ask();
             int left = o->last ? TICK - (int)((t - o->last) * 1000) : 0;
             if (left <= 0) {
                 draw(o);
@@ -502,13 +588,14 @@ int main(int argc, char **argv) {
         }
         while (wl_display_prepare_read(dpy)) wl_display_dispatch_pending(dpy);
         if (wl_display_flush(dpy) < 0 && errno != EAGAIN) { wl_display_cancel_read(dpy); break; }
-        struct pollfd fd[2] = { { wl_display_get_fd(dpy), POLLIN, 0 }, { ipc, POLLIN, 0 } };
-        if (poll(fd, 2, wait) < 0) { wl_display_cancel_read(dpy); if (errno == EINTR) continue; break; }
+        struct pollfd fd[3] = { { wl_display_get_fd(dpy), POLLIN, 0 }, { ipc, POLLIN, 0 }, { mood_fd, POLLIN, 0 } };
+        if (poll(fd, 3, wait) < 0) { wl_display_cancel_read(dpy); if (errno == EINTR) continue; break; }
         if (fd[0].revents & POLLIN) { if (wl_display_read_events(dpy) < 0) break; }
         else wl_display_cancel_read(dpy);
         if (fd[0].revents & (POLLHUP | POLLERR)) break;          /* Sway is gone */
         if (wl_display_dispatch_pending(dpy) < 0) break;
         if (ipc >= 0 && fd[1].revents) ipc_event();
+        if (mood_fd >= 0 && fd[2].revents) mood_read();
     }
     wl_display_disconnect(dpy);
     return 0;

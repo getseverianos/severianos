@@ -9,6 +9,11 @@
 - With two screens it no longer keeps clicks and dropped windows from the
   empty one. Sev follows the pointer while all screens are empty, otherwise
   the pointer goes through him
+- Sev as the background has a head with a front and a back, and turns it. He
+  watches the screen somebody works on, starts when a window comes or goes,
+  looks worried when something is wrong, and likes to be stroked. Click him
+  for what he sees, right-click for his menu
+- While he is the background he is not in the bar as well
 - `sevrec full` records the screen you are working on. With two screens it
   used to wait forever for an answer to a question nobody saw
 - `sevrec full audio` records the whole screen with sound
