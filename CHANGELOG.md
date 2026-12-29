@@ -6,6 +6,9 @@
   pointer, or a galaxy. `sevconf set look.live sev`, or Super+Comma →
   Appearance. It moves only on an empty workspace; with a window open it
   stands still and uses no processor time. Off by default
+- With two screens it no longer keeps clicks and dropped windows from the
+  empty one. Sev follows the pointer while all screens are empty, otherwise
+  the pointer goes through him
 - `sevrec full` records the screen you are working on. With two screens it
   used to wait forever for an answer to a question nobody saw
 - `sevrec full audio` records the whole screen with sound

@@ -10,6 +10,11 @@
  * comes to rest and then does nothing at all: no timer, no redraw. The same
  * happens after a few minutes without the pointer. The surface is transparent,
  * so whatever swaybg shows stays visible behind it.
+ *
+ * Taking the pointer has a price: Sway then sees us and not the empty
+ * workspace, so a click does not focus it and a window cannot be dropped
+ * there. So we take it only while every visible workspace is empty, when there
+ * is nothing to drag, and pass clicks on. Otherwise the pointer goes through.
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -64,6 +69,7 @@ static struct wl_surface *arrow;
 static struct wl_cursor_image *arrow_img;
 static Out *outs, *under;
 static int kind;
+static int touch;            /* 1: we take the pointer */
 static volatile sig_atomic_t stop;
 
 static double now(void) {
@@ -175,6 +181,13 @@ static void on_configure(void *d, struct zwlr_layer_surface_v1 *l, uint32_t seri
     size_up(o);
 }
 
+/* An empty region lets the pointer through, NULL is the whole surface. */
+static void set_touch(Out *o) {
+    struct wl_region *none = touch ? NULL : wl_compositor_create_region(comp);
+    wl_surface_set_input_region(o->surf, none);
+    if (none) wl_region_destroy(none);
+}
+
 static void surface_free(Out *o) {
     if (o->frame) wl_callback_destroy(o->frame);
     if (o->layer) zwlr_layer_surface_v1_destroy(o->layer);
@@ -203,6 +216,7 @@ static void out_done(void *d, struct wl_output *w) {
     zwlr_layer_surface_v1_set_anchor(o->layer, 15);
     zwlr_layer_surface_v1_set_exclusive_zone(o->layer, -1);
     zwlr_layer_surface_v1_add_listener(o->layer, &layer_l, o);
+    set_touch(o);
     wl_surface_commit(o->surf);
 }
 static const struct wl_output_listener output_l = { out_geometry, out_mode, out_done, out_scale, out_name, out_text };
@@ -226,7 +240,14 @@ static void ptr_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_
     under = NULL;
 }
 static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)t; look_at(x, y); }
-static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) { (void)d; (void)p; (void)s; (void)t; (void)b; (void)st; }
+static int ipc_say(uint32_t type, const char *body);
+static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {
+    (void)d; (void)p; (void)s; (void)t; (void)b;
+    char say[96];
+    if (!under || !st) return;           /* what Sway does on an empty workspace */
+    snprintf(say, sizeof say, "focus output \"%s\"", under->name);
+    ipc_say(0, say);
+}
 static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) { (void)d; (void)p; (void)t; (void)a; (void)v; }
 static const struct wl_pointer_listener pointer_l = { .enter = ptr_enter, .leave = ptr_leave, .motion = ptr_motion, .button = ptr_button, .axis = ptr_axis };
 
@@ -281,6 +302,7 @@ static int ipc = -1, asked;
 static int ipc_say(uint32_t type, const char *body) {
     char m[256];
     uint32_t head[2] = { strlen(body), type };
+    if (ipc < 0) return 0;
     memcpy(m, "i3-ipc", 6); memcpy(m + 6, head, 8); memcpy(m + 14, body, head[0]);
     return send(ipc, m, 14 + head[0], MSG_NOSIGNAL) == (ssize_t)(14 + head[0]);
 }
@@ -310,7 +332,7 @@ static void ipc_open(void) {
    depth two has "output", "visible" and "focus"; the last one is the list of
    what is on it, and an empty workspace has an empty list. */
 static void ipc_read(const char *s) {
-    int depth = 0, visible = 0, full = 0;
+    int depth = 0, visible = 0, full = 0, any = 0;
     char key[24] = "", out[64] = "";
     for (; *s; s++) {
         if (*s == '"') {
@@ -336,10 +358,19 @@ static void ipc_read(const char *s) {
         } else if (*s == '{' || *s == '[') {
             if (++depth == 2) { visible = full = 0; out[0] = 0; }
         } else if (*s == '}' || *s == ']') {
-            if (depth-- == 2 && visible)
+            if (depth-- == 2 && visible) {
+                any |= full;
                 for (Out *o = outs; o; o = o->next)
                     if (!strcmp(o->name, out) && o->covered != full) { o->covered = full; rouse(o); }
+            }
         }
+    }
+    /* Somebody is working, even if the pointer is on another screen. */
+    for (Out *o = outs; o; o = o->next) if (o->ready && !o->covered) rouse(o);
+    if (touch != !any) {
+        touch = !any;
+        for (Out *o = outs; o; o = o->next)
+            if (o->ready) { set_touch(o); wl_surface_commit(o->surf); }
     }
 }
 
@@ -363,6 +394,8 @@ gone:
     free(body);
     close(ipc);
     ipc = -1;
+    touch = 0;
+    for (Out *o = outs; o; o = o->next) if (o->ready) { set_touch(o); wl_surface_commit(o->surf); }
 }
 
 /* ── one of us at a time ───────────────────────────────────────────────── */
