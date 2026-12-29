@@ -103,6 +103,7 @@ h1 { font: 600 clamp(34px, 6vw, 68px)/1.06 var(--mono); letter-spacing: -.035em;
 .themes button[aria-pressed="true"] { border-color: var(--accent); color: var(--bright); background: var(--surface2); }
 .themes i { display: flex; border-radius: 3px; overflow: hidden; }
 .themes b { width: 9px; height: 20px; }
+.film { display: block; width: 100%; height: auto; margin-top: 40px; border-radius: 10px; border: 1px solid var(--line); }
 .screen { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); }
 
 /* ── sections ── */
@@ -243,6 +244,8 @@ footer p { max-width: 70ch; margin: 0 0 8px; }
       </ul>
     </div>
   </div>
+  <video class="film" id="film" src="img/sev.mp4" poster="img/sev.jpg" width="1280" height="720" muted loop playsinline preload="metadata" aria-label="Sev as the background: a large face made of characters follows the pointer, then a terminal opens and he falls asleep behind it"></video>
+  <p class="under">He can also be the background. He watches the pointer, likes to be stroked, and goes to sleep when you open a window. It is off until you run <code>sevconf set look.live sev</code>.</p>
 </section>
 
 <section id="files">
@@ -354,6 +357,11 @@ sudo dd if=severianos-0.9.1-x86_64.iso of=/dev/sdX \
     $("#clock").textContent = d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" }).replace(",", "") + "  " + p(d.getHours()) + ":" + p(d.getMinutes());
   }
   tick(); setInterval(tick, 15000);
+
+  /* the film runs only while it is on the screen, and not for people who asked for less motion */
+  var film = $("#film");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) film.controls = true;
+  else new IntersectionObserver(function (e) { if (e[0].isIntersecting) film.play().catch(function () { film.controls = true; }); else film.pause(); }, { threshold: .35 }).observe(film);
 
   /* themes */
   var themes = $("#themes"), tb = all("button", themes), shot = $("#screen");

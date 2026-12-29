@@ -8,7 +8,7 @@ The SeverianOS logo, wallpaper and boot splash
 (SPDX: `CC-BY-SA-4.0`): https://creativecommons.org/licenses/by-sa/4.0/
 
 `packages/severian-live/source/atlas.h` holds letters drawn with JetBrains Mono
-(SIL Open Font License 1.1). `wlr-layer-shell-unstable-v1.xml` next to it comes
-from wlr-protocols and carries its own licence.
+(SIL Open Font License 1.1). The `.xml` files next to it come from
+wlr-protocols and wayland-protocols and carry their own licences.
 
 All other files are licensed under GPL-3.0-or-later, see `LICENSE`.

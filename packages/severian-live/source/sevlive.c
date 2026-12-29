@@ -11,10 +11,12 @@
  * happens after a few minutes without the pointer. The surface is transparent,
  * so whatever swaybg shows stays visible behind it.
  *
- * Taking the pointer has a price: Sway then sees us and not the empty
- * workspace, so a click does not focus it and a window cannot be dropped
- * there. So we take it only while every visible workspace is empty, when there
- * is nothing to drag, and pass clicks on. Otherwise the pointer goes through.
+ * Where the pointer is he learns from Sway 1.11 or later without taking it:
+ * the protocol for recording the screen reports the position, and we never
+ * ask it for a picture. Taking the pointer has a price: Sway then sees us and
+ * not the empty workspace, so a click does not focus it and a window cannot be
+ * dropped there. We do it only for the clicks on Sev, only while every visible
+ * workspace is empty and there is nothing to drag, and pass the click on.
  *
  * What Sev knows he knows from Sway: which screen somebody works on, and that
  * a window came or went. How the system is doing he asks "sev mood" for.
@@ -34,6 +36,8 @@
 #include <wayland-client.h>
 #include <wayland-cursor.h>
 #include "layer-shell.h"
+#include "capture-source.h"
+#include "copy-capture.h"
 #include "scenes.h"
 
 #define TICK 40              /* ms between pictures: 25 a second */
@@ -42,9 +46,10 @@
 #define ASK 300              /* seconds between two looks at how the system is doing */
 #define TILE 64              /* what moved is reported in squares of this size */
 
-/* The layer shell knows about popups of windows. We have none, and with this
-   the build needs no wayland-protocols. */
+/* The protocols mention popups and single windows. We use neither, and with
+   these the build needs no wayland-protocols. */
 const struct wl_interface xdg_popup_interface = { "xdg_popup", 1, 0, NULL, 0, NULL };
+const struct wl_interface ext_foreign_toplevel_handle_v1_interface = { "ext_foreign_toplevel_handle_v1", 1, 0, NULL, 0, NULL };
 
 typedef struct { struct wl_buffer *buf; Pic pic; size_t size; int busy; } Page;
 
@@ -58,6 +63,7 @@ typedef struct Out {
     struct wl_surface *surf;
     struct zwlr_layer_surface_v1 *layer;
     struct wl_callback *frame;
+    struct ext_image_copy_capture_cursor_session_v1 *eye;
     Page page[2];
     uint8_t *was;            /* the tiles the last picture touched */
     int cols, rows, ready, covered, still;
@@ -71,11 +77,15 @@ static struct wl_shm *shm;
 static struct zwlr_layer_shell_v1 *shell;
 static struct wl_seat *seat;
 static struct wl_pointer *mouse;
+static struct ext_output_image_capture_source_manager_v1 *source;
+static struct ext_image_copy_capture_manager_v1 *capture;
 static struct wl_surface *arrow;
 static struct wl_cursor_image *arrow_img;
 static Out *outs, *under, *busy;     /* under the pointer; where somebody works */
+static double moved = -99;           /* when the pointer last did */
 static int kind;
 static int touch;            /* 1: we take the pointer */
+static Out *pressed_on;      /* the surface that has it then */
 static volatile sig_atomic_t stop;
 
 static double now(void) {
@@ -117,6 +127,14 @@ static void on_frame(void *d, struct wl_callback *cb, uint32_t ms) {
 }
 static const struct wl_callback_listener frame_l = { on_frame };
 
+/* The pointer as seen from this screen, also when it is on another one. */
+static int at_pointer(const Out *o, float *x, float *y) {
+    if (!under || under->scene.mx < 0) return 0;
+    *x = (under->x + under->scene.mx / under->scale - o->x) * o->scale;
+    *y = (under->y + under->scene.my / under->scale - o->y) * o->scale;
+    return 1;
+}
+
 static void draw(Out *o) {
     int W = o->scene.W, H = o->scene.H;
     /* Sway usually hands the first page back at once, and then the second one
@@ -125,14 +143,17 @@ static void draw(Out *o) {
     if (!p || (!p->buf && !page_make(p, W, H))) return;
 
     double t = now();
-    float dt = o->last ? cl(t - o->last, .001f, .06f) : TICK / 1000.f;
+    /* A busy machine draws fewer pictures. The springs need small steps, but
+       falling asleep must not take three times as long because of that. */
+    float real = o->last ? cl(t - o->last, .001f, .5f) : TICK / 1000.f, dt = fminf(real, .06f);
     o->last = t;
 
     int nap = kind == SEV ? NAP_SEV : NAP_GALAXY;
     int up = !o->covered && t - o->seen < nap;
     if (up && o->scene.wake < .05f) o->scene.start = 1;
-    o->scene.wake = cl(o->scene.wake + (up ? dt * 1.6f : -dt * .8f), 0, 1);
+    o->scene.wake = cl(o->scene.wake + (up ? real * 1.6f : -real * .8f), 0, 1);
     o->scene.tired = (t - o->seen) / nap;
+    o->scene.gaze = at_pointer(o, &o->scene.gx, &o->scene.gy) && t - moved < 4;
     scene_draw(&o->scene, &p->pic, dt);
     /* a moment longer than the eyes need, so that everything has settled */
     o->still = up || o->scene.wake > 0 ? 0 : o->still + 1;
@@ -164,7 +185,12 @@ static int resting(const Out *o) { return o->still > 25; }
 
 static void rouse(Out *o) {
     o->seen = now();
-    if (resting(o)) o->last = 0;
+    if (resting(o)) {
+        o->last = 0;
+        /* do not wait for an answer to a picture nobody saw */
+        if (o->frame) wl_callback_destroy(o->frame);
+        o->frame = NULL;
+    }
     o->still = 0;
 }
 
@@ -198,6 +224,8 @@ static void set_touch(Out *o) {
 
 static void surface_free(Out *o) {
     if (o->frame) wl_callback_destroy(o->frame);
+    if (o->eye) ext_image_copy_capture_cursor_session_v1_destroy(o->eye);
+    o->eye = NULL;
     if (o->layer) zwlr_layer_surface_v1_destroy(o->layer);
     if (o->surf) wl_surface_destroy(o->surf);
     page_free(&o->page[0]); page_free(&o->page[1]);
@@ -205,6 +233,7 @@ static void surface_free(Out *o) {
     o->frame = NULL; o->layer = NULL; o->surf = NULL; o->was = NULL; o->scene.p = NULL; o->ready = 0;
     if (under == o) under = NULL;
     if (busy == o) busy = NULL;
+    if (pressed_on == o) pressed_on = NULL;
 }
 static void on_closed(void *d, struct zwlr_layer_surface_v1 *l) { (void)l; surface_free(d); }
 static const struct zwlr_layer_surface_v1_listener layer_l = { on_configure, on_closed };
@@ -275,35 +304,72 @@ static void mood_read(void) {
 }
 
 /* ── the pointer ───────────────────────────────────────────────────────── */
+/* Whoever is not behind a window is woken: somebody is here. */
+static void pointer_to(Out *o, float x, float y) {
+    if (under && under != o) under->scene.mx = -1;
+    if (under != o) { under = o; turn_heads(); }
+    o->scene.mx = x; o->scene.my = y;
+    moved = now();
+    for (Out *q = outs; q; q = q->next) if (q->ready && !q->covered) rouse(q);
+}
+static void pointer_off(Out *o) {
+    o->scene.mx = -1;
+    if (under == o) { under = NULL; turn_heads(); }
+}
+
+static void eye_enter(void *d, struct ext_image_copy_capture_cursor_session_v1 *e) { (void)d; (void)e; }
+static void eye_leave(void *d, struct ext_image_copy_capture_cursor_session_v1 *e) { (void)e; pointer_off(d); }
+static void eye_position(void *d, struct ext_image_copy_capture_cursor_session_v1 *e, int32_t x, int32_t y) { (void)e; pointer_to(d, x, y); }
+static void eye_hotspot(void *d, struct ext_image_copy_capture_cursor_session_v1 *e, int32_t x, int32_t y) { (void)d; (void)e; (void)x; (void)y; }
+static const struct ext_image_copy_capture_cursor_session_v1_listener eye_l = { eye_enter, eye_leave, eye_position, eye_hotspot };
+
+/* He looks only while there is somebody to see him: with a window on every
+   screen the eyes are closed, and Sway has nothing to tell us. */
+static void eyes(void) {
+    int open = 0;
+    for (Out *o = outs; o; o = o->next) if (o->ready && !(o->covered && resting(o))) open = 1;
+    if (!capture || !source || !mouse) open = 0;
+    for (Out *o = outs; o; o = o->next) {
+        if (open && o->ready && !o->eye) {
+            struct ext_image_capture_source_v1 *s = ext_output_image_capture_source_manager_v1_create_source(source, o->wl);
+            o->eye = ext_image_copy_capture_manager_v1_create_pointer_cursor_session(capture, s, mouse);
+            ext_image_copy_capture_cursor_session_v1_add_listener(o->eye, &eye_l, o);
+            ext_image_capture_source_v1_destroy(s);
+        } else if (!open && o->eye) {
+            ext_image_copy_capture_cursor_session_v1_destroy(o->eye);
+            o->eye = NULL;
+            pointer_off(o);
+        }
+    }
+}
+
+/* What the surface itself is told, while it takes the pointer. On an older
+   Sway this is all there is. */
 static void look_at(wl_fixed_t x, wl_fixed_t y) {
-    if (!under) return;
-    under->scene.mx = wl_fixed_to_double(x) * under->scale;
-    under->scene.my = wl_fixed_to_double(y) * under->scale;
-    rouse(under);
+    if (pressed_on && !pressed_on->eye)
+        pointer_to(pressed_on, wl_fixed_to_double(x) * pressed_on->scale, wl_fixed_to_double(y) * pressed_on->scale);
 }
 static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
     (void)d;
-    for (under = outs; under && under->surf != s; under = under->next) ;
+    for (pressed_on = outs; pressed_on && pressed_on->surf != s; pressed_on = pressed_on->next) ;
     if (arrow) wl_pointer_set_cursor(p, serial, arrow, arrow_img->hotspot_x, arrow_img->hotspot_y);
     look_at(x, y);
-    turn_heads();
 }
 static void ptr_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
     (void)d; (void)p; (void)serial; (void)s;
-    if (under) under->scene.mx = -1;
-    under = NULL;
-    turn_heads();
+    if (pressed_on && !pressed_on->eye) pointer_off(pressed_on);
+    pressed_on = NULL;
 }
 static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)t; look_at(x, y); }
 static int ipc_say(uint32_t type, const char *body);
 static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) {
     (void)d; (void)p; (void)s; (void)t;
     char say[96];
-    if (!under || !st) return;           /* what Sway does on an empty workspace */
-    snprintf(say, sizeof say, "focus output \"%s\"", under->name);
+    if (!pressed_on || !st) return;      /* what Sway does on an empty workspace */
+    snprintf(say, sizeof say, "focus output \"%s\"", pressed_on->name);
     ipc_say(0, say);
     /* the same three clicks he has always had in the bar */
-    if (kind == SEV && sev_at(&under->scene, under->scene.mx, under->scene.my))
+    if (kind == SEV && sev_at(&pressed_on->scene, pressed_on->scene.mx, pressed_on->scene.my))
         ipc_say(0, b == 0x110 ? "exec sevface" : b == 0x111 ? "exec sev menu" : b == 0x112 ? "exec sevsettings" : "nop");
 }
 static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) { (void)d; (void)p; (void)t; (void)a; (void)v; }
@@ -315,10 +381,12 @@ static void seat_caps(void *d, struct wl_seat *s, uint32_t caps) {
         mouse = wl_seat_get_pointer(s);
         wl_pointer_add_listener(mouse, &pointer_l, NULL);
     } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && mouse) {
-        wl_pointer_destroy(mouse);
+        struct wl_pointer *gone = mouse;
         mouse = NULL;
-        if (under) under->scene.mx = -1;
-        under = NULL;
+        eyes();                          /* they were made with it */
+        wl_pointer_destroy(gone);
+        for (Out *o = outs; o; o = o->next) pointer_off(o);
+        pressed_on = NULL;
     }
 }
 static const struct wl_seat_listener seat_l = { .capabilities = seat_caps };
@@ -329,6 +397,8 @@ static void on_global(void *d, struct wl_registry *r, uint32_t id, const char *i
     if (!strcmp(i, wl_compositor_interface.name)) comp = wl_registry_bind(r, id, &wl_compositor_interface, 4);
     else if (!strcmp(i, wl_shm_interface.name)) shm = wl_registry_bind(r, id, &wl_shm_interface, 1);
     else if (!strcmp(i, zwlr_layer_shell_v1_interface.name)) shell = wl_registry_bind(r, id, &zwlr_layer_shell_v1_interface, 1);
+    else if (!strcmp(i, ext_output_image_capture_source_manager_v1_interface.name)) source = wl_registry_bind(r, id, &ext_output_image_capture_source_manager_v1_interface, 1);
+    else if (!strcmp(i, ext_image_copy_capture_manager_v1_interface.name)) capture = wl_registry_bind(r, id, &ext_image_copy_capture_manager_v1_interface, 1);
     else if (!strcmp(i, wl_seat_interface.name) && !seat) {
         seat = wl_registry_bind(r, id, &wl_seat_interface, 1);
         wl_seat_add_listener(seat, &seat_l, NULL);
@@ -365,6 +435,7 @@ static int change_is(const char *body, const char *what) {
 
 /* ── asking Sway which workspaces are empty ────────────────────────────── */
 static int ipc = -1, asked;
+static double again[2];      /* when to ask once more, 0: not at all */
 
 static int ipc_say(uint32_t type, const char *body) {
     char m[256];
@@ -445,8 +516,6 @@ static void ipc_read(const char *s) {
         }
     }
     turn_heads();
-    /* Somebody is working, even if the pointer is on another screen. */
-    for (Out *o = outs; o; o = o->next) if (o->ready && !o->covered) rouse(o);
     if (touch != !any) {
         touch = !any;
         for (Out *o = outs; o; o = o->next)
@@ -466,7 +535,14 @@ static void ipc_event(void) {
     else if (h[1] & 0x80000000u) {
         /* titles change all the time and never empty a workspace */
         if (change_is(body, "new") || change_is(body, "close") || change_is(body, "urgent")) startle();
-        if (!change_is(body, "title") && !asked) asked = ipc_say(1, "");
+        if (!change_is(body, "title")) {
+            /* Somebody is working, even if the pointer is on another screen. */
+            for (Out *o = outs; o; o = o->next) if (o->ready && !o->covered) rouse(o);
+            if (!asked) asked = ipc_say(1, "");
+            /* An answer right after a window came or went is sometimes about
+               the moment before, and then no other event corrects it. */
+            again[0] = now() + .2; again[1] = now() + 1.2;
+        }
     }
     free(body);
     return;
@@ -576,6 +652,13 @@ int main(int argc, char **argv) {
     while (!stop) {
         int wait = -1;
         double t = now();
+        for (int i = 0; i < 2; i++) {
+            if (!again[i]) continue;
+            int left = (again[i] - t) * 1000 + 1;
+            if (left <= 1) { again[i] = 0; if (!asked) asked = ipc_say(1, ""); }
+            else if (wait < 0 || left < wait) wait = left;
+        }
+        eyes();
         for (Out *o = outs; o; o = o->next) {
             if (!o->ready || resting(o) || o->frame) continue;   /* no frame back: nobody is looking */
             if (kind == SEV && t - mood_at > ASK) mood_ask();

@@ -32,6 +32,8 @@ typedef struct {
     float lx, ly;            /* where Sev looks, smoothed */
     /* what goes on around him; the program sets these, he does the rest */
     float to_x, to_y;        /* the direction of the screen somebody works on, 0 0: this one */
+    int gaze;                /* 1: the pointer moved a moment ago, at gx gy, maybe on another screen */
+    float gx, gy;
     float start;             /* 1 when something just happened, fades by itself */
     int worried;
     float tired;             /* 0..1, the longer nobody moved the pointer */
@@ -199,9 +201,9 @@ static void sev_draw(Scene *s, float dt) {
     float slot = floorf(t / 2.6f), into = sm(0, .16f, fmodf(t / 2.6f, 1));
     float now = ns(slot * 3.1f, 7) * 2 - 1, was = ns(slot * 3.1f - 3.1f, 7) * 2 - 1;
     float ix = (was + (now - was) * into) * .95f, iy = (ns(t * .25f, 3) - .5f) * 1.1f;
-    if (s->mx >= 0) {
-        lx = cl((s->mx - cx) / (s->W * .40f), -1, 1);
-        ly = cl((s->my - cy) / (s->H * .42f), -1, 1);
+    if (s->gaze) {
+        lx = cl((s->gx - cx) / (s->W * .40f), -1.1f, 1.1f);
+        ly = cl((s->gy - cy) / (s->H * .42f), -1, 1);
     } else if (s->to_x != 0 || s->to_y != 0) {
         /* somebody works over there: he watches, and now and then looks at you */
         float glance = ((int)slot & 3) == 3 ? .12f : 1;

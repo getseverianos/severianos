@@ -6,9 +6,9 @@
   pointer, or a galaxy. `sevconf set look.live sev`, or Super+Comma →
   Appearance. It moves only on an empty workspace; with a window open it
   stands still and uses no processor time. Off by default
-- With two screens it no longer keeps clicks and dropped windows from the
-  empty one. Sev follows the pointer while all screens are empty, otherwise
-  the pointer goes through him
+- With two screens it does not keep clicks and dropped windows from the empty
+  one. Sev follows the pointer wherever it is, also over a window on another
+  screen (Sway 1.11 or later), and does not have to be clicked first
 - Sev as the background has a head with a front and a back, and turns it. He
   watches the screen somebody works on, starts when a window comes or goes,
   looks worried when something is wrong, and likes to be stroked. Click him

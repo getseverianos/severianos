@@ -152,9 +152,9 @@ under "your own bindings".
   `sevconf set look.wallpaper ~/Pictures/image.png`.
 - **Living background:** `sevconf set look.live sev` puts Sev on the empty
   workspace, made of characters; `galaxy` puts a galaxy there, `off` ends it.
-  It moves only while no window is open and otherwise costs nothing. With two
-  screens Sev follows the pointer only while both are empty; otherwise he
-  watches the screen you work on. He takes his clicks along from the bar.
+  It moves only while no window is open and otherwise costs nothing. Sev
+  follows the pointer, also on another screen. While no window is open
+  anywhere he takes the clicks he has in the bar.
 - **Default apps:** `~/.config/mimeapps.list`.
 
 ## Screenshots

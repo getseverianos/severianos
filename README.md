@@ -38,6 +38,10 @@ along with updates.
 
 **Sev.** The face at the left end of the bar changes when a service fails, the
 disk fills up or updates are waiting. He never says a word unless you click him.
+He can also be the background (`sevconf set look.live sev`): he watches the
+pointer, likes to be stroked, and goes to sleep when you open a window.
+
+![Sev as the background: a large face made of characters follows the pointer, then a terminal opens and he falls asleep behind it](docs/screenshots/sev.webp)
 
 ![Sev and the workspaces at the left end of the bar, the readings at the right end](docs/screenshots/bar.png)
 
