@@ -38,6 +38,14 @@
       }
     }
   },
+  "custom/rec": {
+    "format": "{}",
+    "exec": "sevrec status",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "sevrec"
+  },
   "custom/updates": {
     "format": "<span color='#{{look.bar_label}}'>upd</span> {}",
     "exec": "sevupdate --count",

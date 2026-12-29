@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 # sevrec — record the screen to ~/Videos/Recordings (wf-recorder)
-#   sevrec          start: select a region · stop if a recording runs
-#   sevrec full     start: whole screen
-#   sevrec audio    region, with sound from the speakers
+#   sevrec               start: select a region · stop if a recording runs
+#   sevrec full          start: the screen you are working on
+#   sevrec audio         region, with sound from the speakers
+#   sevrec full audio    the whole screen, with sound
+#   sevrec status        for the bar: a dot while a recording runs
+
+if [[ ${1:-} == status ]]; then
+    if pgrep -x wf-recorder >/dev/null; then
+        printf '{"text":"● rec","tooltip":"the screen is being recorded – click to stop","class":"on"}\n'
+    else
+        printf '{"text":"","class":"none"}\n'
+    fi
+    exit 0
+fi
 
 if pgrep -x wf-recorder >/dev/null; then
     pkill -INT -x wf-recorder
@@ -11,6 +22,15 @@ if pgrep -x wf-recorder >/dev/null; then
     exit 0
 fi
 
+full=0 audio=0
+for word in "$@"; do
+    case $word in
+        full)  full=1 ;;
+        audio) audio=1 ;;
+        *)     sed -n '2,7s/^# \{0,1\}//p' "$0"; [[ $word == -h || $word == --help ]]; exit ;;
+    esac
+done
+
 command -v wf-recorder >/dev/null || { notify-send -a SeverianOS "Recording" "wf-recorder is not installed"; exit 1; }
 
 dir=$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")/Recordings
@@ -18,18 +38,21 @@ mkdir -p "$dir"
 file=$dir/$(date +%Y-%m-%d_%H-%M-%S).mp4
 args=(-f "$file")
 
-case ${1:-} in
-    full) ;;
-    audio|"")
-        region=$(slurp -b 12121499 -c b5523bff -w 2) || exit 0
-        args+=(-g "$region")
-        if [[ ${1:-} == audio ]]; then
-            sink=$(pactl get-default-sink 2>/dev/null)
-            args+=(--audio="${sink:+$sink.monitor}")
-        fi ;;
-    *) echo "usage: sevrec [full|audio]" >&2; exit 1 ;;
-esac
+if (( full )); then
+    # With two screens wf-recorder asks which one, on a terminal nobody sees,
+    # and waits forever. The one with the focus is the one that is meant.
+    screen=$(swaymsg -t get_outputs -r 2>/dev/null | jq -r '.[] | select(.focused) | .name')
+    [[ -n $screen ]] && args+=(-o "$screen")
+else
+    region=$(slurp -b 12121499 -c b5523bff -w 2) || exit 0
+    args+=(-g "$region")
+fi
+if (( audio )); then
+    sink=$(pactl get-default-sink 2>/dev/null)
+    args+=(--audio="${sink:+$sink.monitor}")
+fi
 
 echo "$file" > "${XDG_RUNTIME_DIR:-/tmp}/sevrec"
 notify-send -a SeverianOS -t 2500 "Recording" "stop with super + shift + r"
-setsid -f wf-recorder "${args[@]}" >/dev/null 2>&1
+# the dot goes away with the recorder, however it ends
+setsid -f bash -c 'wf-recorder "$@" </dev/null >/dev/null 2>&1 & sleep .3; pkill -RTMIN+9 -x waybar; wait; pkill -RTMIN+9 -x waybar' sevrec "${args[@]}"

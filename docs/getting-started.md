@@ -150,6 +150,9 @@ under "your own bindings".
   screen: `sudo localectl set-keymap de-latin1`.
 - **Wallpaper:** Super+Comma → Appearance, or
   `sevconf set look.wallpaper ~/Pictures/image.png`.
+- **Living background:** `sevconf set look.live sev` puts Sev on the empty
+  workspace, made of characters; `galaxy` puts a galaxy there, `off` ends it.
+  It moves only while no window is open and otherwise costs nothing.
 - **Default apps:** `~/.config/mimeapps.list`.
 
 ## Screenshots

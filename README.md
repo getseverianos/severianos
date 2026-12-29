@@ -22,7 +22,7 @@ machines with AMD or Intel graphics.
 snapshot first, and the newest three are in the boot menu. The desktop comes up
 as it was. `sev rollback` keeps it, a restart leaves it.
 
-**One place for settings.** 120 of them live in one searchable window
+**One place for settings.** 122 of them live in one searchable window
 (Super+Comma) and in two short text files. The configuration of Sway, the bar,
 the terminal, the menus and GTK is generated from those:
 
@@ -76,7 +76,7 @@ in a virtual machine with one terminal open. `sevbench` measures your own.
 | `sevkeyboard` | keyboard layout (Super+F2) |
 | `sevclip` | clipboard history (Super+Shift+V) |
 | `sevnight` | night light (Super+Shift+N) |
-| `sevrec` | records the screen (Super+Shift+R) |
+| `sevrec` | records a region (Super+Shift+R); `full` the whole screen, `audio` with sound |
 | `sevshot` | screenshots to `~/Pictures/Screenshots` (Super+Print) |
 | `sevpower` | lock, log out, restart, switch off (Super+Shift+E) |
 | `sevbrowser` | the browser (Ctrl+B) |
@@ -84,6 +84,7 @@ in a virtual machine with one terminal open. `sevbench` measures your own.
 | `sevbattery` | warns at 10 % and 5 % |
 | `sevtemp` | the temperature in the bar, without sensors that talk nonsense |
 | `sevbackdrop` | paints the gradient behind the glass |
+| `sevlive` | draws a living background, off by default: `sevconf set look.live sev` |
 | `sevdirs` | keeps the home folders English |
 | `sevedit` | opens a text file in your terminal editor |
 | `sevfetch` | system info |

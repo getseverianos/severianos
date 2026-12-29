@@ -53,6 +53,9 @@ look.term_alpha    | int    | 0  | user | terminal opacity in percent, 0 = follo
 look.float_alpha   | int    | 0  | user | dropdown and popup terminal opacity in percent, 0 = follow the glass
 look.notify_alpha  | int    | 0  | user | notification opacity in percent, 0 = follow the glass
 look.backdrop      | enum:auto,picture,gradient | auto | user | your picture or a gradient from the palette; auto = gradient with glass
+# Something alive behind it all: Sev, or a galaxy, drawn in characters by
+# sevlive on top of the backdrop. It moves only while a workspace is empty.
+look.live          | enum:off,sev,galaxy | off | user | a living background on empty workspaces
 look.gtk_theme     | string | adw-gtk3-dark | user | GTK theme
 look.icon_theme    | string | Adwaita | user | icon theme
 look.cursor_theme  | string | Adwaita | user | cursor theme
@@ -125,6 +128,7 @@ bar.height         | int  | 24 | user | height of the bar
 bar.pad            | int  | 10 | user | space left and right of each reading
 bar.group_gap      | int  | 18 | user | space between groups of readings
 bar.clock_format   | string | {:%a %d %b  %H:%M} | user | clock, strftime in braces
+bar.rec        | bool                               | true    | user | a red dot while sevrec records the screen
 bar.modules_left   | list | ["custom/sev", "sway/workspaces", "sway/mode"] | user | left side
 bar.modules_center | list | ["clock"] | user | middle
 bar.modules_right  | list | ["custom/updates", "cpu", "memory", "custom/temp", "network", "bluetooth", "sway/language", "pulseaudio", "battery"] | user | right side

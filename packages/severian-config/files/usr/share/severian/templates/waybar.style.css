@@ -65,7 +65,7 @@ tooltip label { color: #{{look.text}}; }
 }
 
 /* ── the readings, right ─────────────────────── */
-#clock, #custom-updates, #cpu, #memory, #custom-temp,
+#clock, #custom-rec, #custom-updates, #cpu, #memory, #custom-temp,
 #network, #bluetooth, #language, #pulseaudio, #battery,
 #disk, #backlight, #power-profiles-daemon, #idle_inhibitor,
 #mpris, #window, #tray, #privacy {
@@ -83,7 +83,7 @@ tooltip label { color: #{{look.text}}; }
 
 /* Everything you can click says so when the pointer is on it. Before, only
  * the workspaces did, although nine of these do something. */
-#custom-updates:hover, #custom-temp:hover, #network:hover, #bluetooth:hover,
+#custom-rec:hover, #custom-updates:hover, #custom-temp:hover, #network:hover, #bluetooth:hover,
 #language:hover, #pulseaudio:hover, #clock:hover, #memory:hover, #cpu:hover,
 #mpris:hover, #idle_inhibitor:hover, #power-profiles-daemon:hover {
   background: {{look.hover_bg}};
@@ -95,11 +95,12 @@ tooltip label { color: #{{look.text}}; }
 /* Nothing to update: the whole module goes, label and all. A module that
    permanently reads "upd" with no number is noise, and it is the same
    mistake the temperature made. */
-#custom-updates.none { opacity: 0; padding: 0; margin: 0; font-size: 0; }
+#custom-updates.none, #custom-rec.none { opacity: 0; padding: 0; margin: 0; font-size: 0; }
 #language, #window { color: #{{look.muted3}}; }
 #window { padding-left: {{bar.group_gap}}px; }
 window#waybar.empty #window { padding: 0; }
 #idle_inhibitor.activated { color: #{{look.gold}}; }
+#custom-rec { color: #{{look.accent_bright}}; }
 #privacy-item { color: #{{look.accent_bright}}; padding: 0 3px; }
 #cpu.warning, #memory.warning, #disk.warning, #battery.warning { color: #{{look.gold}}; }
 #cpu.critical, #memory.critical, #custom-temp.critical, #battery.critical {

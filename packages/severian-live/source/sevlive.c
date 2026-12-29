@@ -1,0 +1,482 @@
+/* sevlive — a living background made of characters.
+ *
+ *   sevlive SCENE BG TEXT BRIGHT MUTED MUTED2 ACCENT ACCENT_BRIGHT GOLD
+ *   sevlive off
+ *
+ * SCENE is sev or galaxy, colours are RRGGBB. Sway starts it with the values
+ * from sevconf; set look.live there instead of running this by hand.
+ *
+ * It moves only while a workspace is empty. As soon as a window opens it
+ * comes to rest and then does nothing at all: no timer, no redraw. The same
+ * happens after a few minutes without the pointer. The surface is transparent,
+ * so whatever swaybg shows stays visible behind it.
+ */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdio.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+#include <wayland-client.h>
+#include <wayland-cursor.h>
+#include "layer-shell.h"
+#include "scenes.h"
+
+#define TICK 40              /* ms between pictures: 25 a second */
+#define NAP_SEV 180          /* seconds without the pointer until it rests */
+#define NAP_GALAXY 600
+#define TILE 64              /* what moved is reported in squares of this size */
+
+/* The layer shell knows about popups of windows. We have none, and with this
+   the build needs no wayland-protocols. */
+const struct wl_interface xdg_popup_interface = { "xdg_popup", 1, 0, NULL, 0, NULL };
+
+typedef struct { struct wl_buffer *buf; Pic pic; size_t size; int busy; } Page;
+
+typedef struct Out {
+    struct Out *next;
+    uint32_t id;
+    struct wl_output *wl;
+    char name[64];
+    int scale, w, h;         /* w, h: as Sway counts, before the scale */
+    struct wl_surface *surf;
+    struct zwlr_layer_surface_v1 *layer;
+    struct wl_callback *frame;
+    Page page[2];
+    uint8_t *was;            /* the tiles the last picture touched */
+    int cols, rows, ready, covered, still;
+    double last, seen;       /* last picture, last sign of somebody */
+    Scene scene;
+} Out;
+
+static struct wl_display *dpy;
+static struct wl_compositor *comp;
+static struct wl_shm *shm;
+static struct zwlr_layer_shell_v1 *shell;
+static struct wl_seat *seat;
+static struct wl_pointer *mouse;
+static struct wl_surface *arrow;
+static struct wl_cursor_image *arrow_img;
+static Out *outs, *under;
+static int kind;
+static volatile sig_atomic_t stop;
+
+static double now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+/* ── pictures ──────────────────────────────────────────────────────────── */
+static void on_release(void *d, struct wl_buffer *b) { (void)b; ((Page *)d)->busy = 0; }
+static const struct wl_buffer_listener buffer_l = { on_release };
+
+static void page_free(Page *p) {
+    if (p->buf) wl_buffer_destroy(p->buf);
+    if (p->pic.px) munmap(p->pic.px, p->size);
+    free(p->pic.r);
+    *p = (Page){ 0 };
+}
+
+static int page_make(Page *p, int W, int H) {
+    p->size = (size_t)W * H * 4;
+    int fd = memfd_create("sevlive", MFD_CLOEXEC);
+    if (fd < 0) return 0;
+    void *m = ftruncate(fd, p->size) ? MAP_FAILED : mmap(NULL, p->size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (m == MAP_FAILED) { close(fd); return 0; }
+    struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, p->size);
+    p->buf = wl_shm_pool_create_buffer(pool, 0, W, H, W * 4, WL_SHM_FORMAT_ARGB8888);
+    wl_shm_pool_destroy(pool);
+    close(fd);
+    wl_buffer_add_listener(p->buf, &buffer_l, p);
+    p->pic.px = m;
+    return 1;
+}
+
+static void on_frame(void *d, struct wl_callback *cb, uint32_t ms) {
+    (void)ms;
+    wl_callback_destroy(cb);
+    ((Out *)d)->frame = NULL;
+}
+static const struct wl_callback_listener frame_l = { on_frame };
+
+static void draw(Out *o) {
+    int W = o->scene.W, H = o->scene.H;
+    /* Sway usually hands the first page back at once, and then the second one
+       is never made: eight megabytes that a full HD screen does not need. */
+    Page *p = !o->page[0].busy ? &o->page[0] : !o->page[1].busy ? &o->page[1] : NULL;
+    if (!p || (!p->buf && !page_make(p, W, H))) return;
+
+    double t = now();
+    float dt = o->last ? cl(t - o->last, .001f, .06f) : TICK / 1000.f;
+    o->last = t;
+
+    int nap = kind == SEV ? NAP_SEV : NAP_GALAXY;
+    int up = !o->covered && t - o->seen < nap;
+    o->scene.wake = cl(o->scene.wake + (up ? dt * 1.6f : -dt * .8f), 0, 1);
+    scene_draw(&o->scene, &p->pic, dt);
+    /* a moment longer than the eyes need, so that everything has settled */
+    o->still = up || o->scene.wake > 0 ? 0 : o->still + 1;
+
+    int n = o->cols * o->rows;
+    uint8_t is[n];
+    memset(is, 0, n);
+    for (int i = 0; i < p->pic.n; i++) {
+        R r = p->pic.r[i];
+        for (int y = r.y / TILE; y <= (r.y + r.h - 1) / TILE; y++)
+            for (int x = r.x / TILE; x <= (r.x + r.w - 1) / TILE; x++) is[y * o->cols + x] = 1;
+    }
+    for (int y = 0; y < o->rows; y++)
+        for (int x = 0; x < o->cols; x++) {
+            int from = x;
+            while (x < o->cols && (is[y * o->cols + x] || o->was[y * o->cols + x])) x++;
+            if (x > from) wl_surface_damage_buffer(o->surf, from * TILE, y * TILE, (x - from) * TILE, TILE);
+        }
+    memcpy(o->was, is, n);
+
+    wl_surface_attach(o->surf, p->buf, 0, 0);
+    o->frame = wl_surface_frame(o->surf);
+    wl_callback_add_listener(o->frame, &frame_l, o);
+    p->busy = 1;
+    wl_surface_commit(o->surf);
+}
+
+static int resting(const Out *o) { return o->still > 25; }
+
+static void rouse(Out *o) {
+    o->seen = now();
+    if (resting(o)) o->last = 0;
+    o->still = 0;
+}
+
+/* ── screens ───────────────────────────────────────────────────────────── */
+static void size_up(Out *o) {
+    int W = o->w * o->scale, H = o->h * o->scale;
+    if (W < 1 || H < 1 || (o->ready && W == o->scene.W && H == o->scene.H)) return;
+    page_free(&o->page[0]); page_free(&o->page[1]);
+    o->cols = (W + TILE - 1) / TILE; o->rows = (H + TILE - 1) / TILE;
+    free(o->was);
+    o->was = calloc(o->cols, o->rows);
+    scene_open(&o->scene, kind, W, H);
+    wl_surface_set_buffer_scale(o->surf, o->scale);
+    o->ready = o->was != NULL;
+    rouse(o);
+}
+
+static void on_configure(void *d, struct zwlr_layer_surface_v1 *l, uint32_t serial, uint32_t w, uint32_t h) {
+    Out *o = d;
+    zwlr_layer_surface_v1_ack_configure(l, serial);
+    o->w = w; o->h = h;
+    size_up(o);
+}
+
+static void surface_free(Out *o) {
+    if (o->frame) wl_callback_destroy(o->frame);
+    if (o->layer) zwlr_layer_surface_v1_destroy(o->layer);
+    if (o->surf) wl_surface_destroy(o->surf);
+    page_free(&o->page[0]); page_free(&o->page[1]);
+    free(o->was); free(o->scene.p);
+    o->frame = NULL; o->layer = NULL; o->surf = NULL; o->was = NULL; o->scene.p = NULL; o->ready = 0;
+    if (under == o) under = NULL;
+}
+static void on_closed(void *d, struct zwlr_layer_surface_v1 *l) { (void)l; surface_free(d); }
+static const struct zwlr_layer_surface_v1_listener layer_l = { on_configure, on_closed };
+
+static void out_geometry(void *d, struct wl_output *w, int32_t a, int32_t b, int32_t c, int32_t e, int32_t f,
+                         const char *m, const char *n, int32_t t) { (void)d; (void)w; (void)a; (void)b; (void)c; (void)e; (void)f; (void)m; (void)n; (void)t; }
+static void out_mode(void *d, struct wl_output *w, uint32_t f, int32_t a, int32_t b, int32_t r) { (void)d; (void)w; (void)f; (void)a; (void)b; (void)r; }
+static void out_scale(void *d, struct wl_output *w, int32_t s) { (void)w; ((Out *)d)->scale = s; }
+static void out_name(void *d, struct wl_output *w, const char *n) { (void)w; snprintf(((Out *)d)->name, 64, "%s", n); }
+static void out_text(void *d, struct wl_output *w, const char *n) { (void)d; (void)w; (void)n; }
+static void out_done(void *d, struct wl_output *w) {
+    Out *o = d;
+    (void)w;
+    if (o->surf) { size_up(o); return; }
+    if (!comp || !shell) return;
+    o->surf = wl_compositor_create_surface(comp);
+    o->layer = zwlr_layer_shell_v1_get_layer_surface(shell, o->surf, o->wl, ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM, "sevlive");
+    zwlr_layer_surface_v1_set_anchor(o->layer, 15);
+    zwlr_layer_surface_v1_set_exclusive_zone(o->layer, -1);
+    zwlr_layer_surface_v1_add_listener(o->layer, &layer_l, o);
+    wl_surface_commit(o->surf);
+}
+static const struct wl_output_listener output_l = { out_geometry, out_mode, out_done, out_scale, out_name, out_text };
+
+/* ── the pointer ───────────────────────────────────────────────────────── */
+static void look_at(wl_fixed_t x, wl_fixed_t y) {
+    if (!under) return;
+    under->scene.mx = wl_fixed_to_double(x) * under->scale;
+    under->scene.my = wl_fixed_to_double(y) * under->scale;
+    rouse(under);
+}
+static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
+    (void)d;
+    for (under = outs; under && under->surf != s; under = under->next) ;
+    if (arrow) wl_pointer_set_cursor(p, serial, arrow, arrow_img->hotspot_x, arrow_img->hotspot_y);
+    look_at(x, y);
+}
+static void ptr_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
+    (void)d; (void)p; (void)serial; (void)s;
+    if (under) under->scene.mx = -1;
+    under = NULL;
+}
+static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)t; look_at(x, y); }
+static void ptr_button(void *d, struct wl_pointer *p, uint32_t s, uint32_t t, uint32_t b, uint32_t st) { (void)d; (void)p; (void)s; (void)t; (void)b; (void)st; }
+static void ptr_axis(void *d, struct wl_pointer *p, uint32_t t, uint32_t a, wl_fixed_t v) { (void)d; (void)p; (void)t; (void)a; (void)v; }
+static const struct wl_pointer_listener pointer_l = { .enter = ptr_enter, .leave = ptr_leave, .motion = ptr_motion, .button = ptr_button, .axis = ptr_axis };
+
+static void seat_caps(void *d, struct wl_seat *s, uint32_t caps) {
+    (void)d;
+    if ((caps & WL_SEAT_CAPABILITY_POINTER) && !mouse) {
+        mouse = wl_seat_get_pointer(s);
+        wl_pointer_add_listener(mouse, &pointer_l, NULL);
+    } else if (!(caps & WL_SEAT_CAPABILITY_POINTER) && mouse) {
+        wl_pointer_destroy(mouse);
+        mouse = NULL;
+        if (under) under->scene.mx = -1;
+        under = NULL;
+    }
+}
+static const struct wl_seat_listener seat_l = { .capabilities = seat_caps };
+
+/* ── what Sway offers ──────────────────────────────────────────────────── */
+static void on_global(void *d, struct wl_registry *r, uint32_t id, const char *i, uint32_t v) {
+    (void)d;
+    if (!strcmp(i, wl_compositor_interface.name)) comp = wl_registry_bind(r, id, &wl_compositor_interface, 4);
+    else if (!strcmp(i, wl_shm_interface.name)) shm = wl_registry_bind(r, id, &wl_shm_interface, 1);
+    else if (!strcmp(i, zwlr_layer_shell_v1_interface.name)) shell = wl_registry_bind(r, id, &zwlr_layer_shell_v1_interface, 1);
+    else if (!strcmp(i, wl_seat_interface.name) && !seat) {
+        seat = wl_registry_bind(r, id, &wl_seat_interface, 1);
+        wl_seat_add_listener(seat, &seat_l, NULL);
+    } else if (!strcmp(i, wl_output_interface.name) && v >= 4) {
+        Out *o = calloc(1, sizeof *o);
+        if (!o) return;
+        o->id = id; o->scale = 1; o->next = outs; outs = o;
+        o->wl = wl_registry_bind(r, id, &wl_output_interface, 4);
+        wl_output_add_listener(o->wl, &output_l, o);
+    }
+}
+static void on_gone(void *d, struct wl_registry *r, uint32_t id) {
+    (void)d; (void)r;
+    for (Out **p = &outs; *p; p = &(*p)->next)
+        if ((*p)->id == id) {
+            Out *o = *p;
+            *p = o->next;
+            surface_free(o);
+            wl_output_release(o->wl);
+            free(o);
+            return;
+        }
+}
+static const struct wl_registry_listener registry_l = { on_global, on_gone };
+
+/* ── asking Sway which workspaces are empty ────────────────────────────── */
+static int ipc = -1, asked;
+
+static int ipc_say(uint32_t type, const char *body) {
+    char m[256];
+    uint32_t head[2] = { strlen(body), type };
+    memcpy(m, "i3-ipc", 6); memcpy(m + 6, head, 8); memcpy(m + 14, body, head[0]);
+    return send(ipc, m, 14 + head[0], MSG_NOSIGNAL) == (ssize_t)(14 + head[0]);
+}
+static int ipc_get(void *to, size_t n) {
+    for (char *p = to; n; ) {
+        ssize_t k = recv(ipc, p, n, 0);
+        if (k < 0 && errno == EINTR && !stop) continue;
+        if (k <= 0) return 0;
+        p += k; n -= k;
+    }
+    return 1;
+}
+static void ipc_open(void) {
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    const char *path = getenv("SWAYSOCK");
+    if (!path || strlen(path) >= sizeof a.sun_path) return;
+    strcpy(a.sun_path, path);
+    ipc = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (ipc >= 0 && (connect(ipc, (void *)&a, sizeof a) || !ipc_say(2, "[\"workspace\",\"window\"]") || !ipc_say(1, ""))) {
+        close(ipc);
+        ipc = -1;
+    }
+    asked = 1;
+}
+
+/* Enough JSON for one question. In the list of workspaces every object at
+   depth two has "output", "visible" and "focus"; the last one is the list of
+   what is on it, and an empty workspace has an empty list. */
+static void ipc_read(const char *s) {
+    int depth = 0, visible = 0, full = 0;
+    char key[24] = "", out[64] = "";
+    for (; *s; s++) {
+        if (*s == '"') {
+            char word[64];
+            int n = 0;
+            for (s++; *s && *s != '"'; s++) {
+                if (*s == '\\' && s[1]) s++;
+                if (n < 63) word[n++] = *s;
+            }
+            word[n] = 0;
+            if (!*s) return;
+            const char *c = s + 1;
+            while (*c == ' ' || *c == '\n') c++;
+            if (depth == 2 && *c == ':') {
+                snprintf(key, sizeof key, "%.23s", word);
+                for (c++; *c == ' ' || *c == '\n'; c++) ;
+                if (!strcmp(key, "visible")) visible = *c == 't';
+                if (!strcmp(key, "focus") && *c == '[') {
+                    for (c++; *c == ' ' || *c == '\n'; c++) ;
+                    full = *c != ']';
+                }
+            } else if (depth == 2 && !strcmp(key, "output")) { snprintf(out, sizeof out, "%s", word); key[0] = 0; }
+        } else if (*s == '{' || *s == '[') {
+            if (++depth == 2) { visible = full = 0; out[0] = 0; }
+        } else if (*s == '}' || *s == ']') {
+            if (depth-- == 2 && visible)
+                for (Out *o = outs; o; o = o->next)
+                    if (!strcmp(o->name, out) && o->covered != full) { o->covered = full; rouse(o); }
+        }
+    }
+}
+
+static void ipc_event(void) {
+    char head[14];
+    uint32_t h[2];
+    char *body = NULL;
+    if (!ipc_get(head, 14)) goto gone;
+    memcpy(h, head + 6, 8);
+    if (h[0] > 64u << 20 || !(body = malloc(h[0] + 1)) || !ipc_get(body, h[0])) goto gone;
+    body[h[0]] = 0;
+    if (h[1] == 1) { asked = 0; ipc_read(body); }
+    else if (h[1] & 0x80000000u) {
+        /* titles change all the time and never empty a workspace */
+        if (!strstr(body, "\"change\": \"title\"") && !strstr(body, "\"change\":\"title\"") && !asked)
+            asked = ipc_say(1, "");
+    }
+    free(body);
+    return;
+gone:
+    free(body);
+    close(ipc);
+    ipc = -1;
+}
+
+/* ── one of us at a time ───────────────────────────────────────────────── */
+static void pid_path(char *to, size_t n) {
+    const char *d = getenv("XDG_RUNTIME_DIR"), *w = getenv("WAYLAND_DISPLAY");
+    snprintf(to, n, "%s/sevlive-%s", d ? d : "/tmp", w ? w : "wayland-0");
+}
+/* Sway runs us again on every reload. If nothing changed the one that is
+   already there stays, and the picture does not blink. */
+static int take_over(const char *me) {
+    char path[256], was[256] = "", comm[64] = "", p[64];
+    int pid = 0;
+    pid_path(path, sizeof path);
+    FILE *f = fopen(path, "r");
+    if (f) {
+        if (fscanf(f, "%d %255[^\n]", &pid, was) < 1) pid = 0;
+        fclose(f);
+    }
+    if (pid > 1) {
+        snprintf(p, sizeof p, "/proc/%d/comm", pid);
+        if ((f = fopen(p, "r"))) {
+            if (!fgets(comm, sizeof comm, f)) comm[0] = 0;
+            fclose(f);
+        }
+        if (!strcmp(comm, "sevlive\n")) {
+            if (!strcmp(was, me)) return 0;
+            kill(pid, SIGTERM);
+        }
+    }
+    unlink(path);
+    if (!strcmp(me, "off")) return 0;
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd >= 0) { dprintf(fd, "%d %s\n", getpid(), me); close(fd); }
+    return 1;
+}
+
+static void on_signal(int s) { (void)s; stop = 1; }
+
+static int colour(const char *s, C *c) {
+    char *end;
+    unsigned long v = strtoul(s, &end, 16);
+    if (strlen(s) != 6 || *end) return 0;
+    *c = (C){ v >> 16 & 255, v >> 8 & 255, v & 255 };
+    return 1;
+}
+
+int main(int argc, char **argv) {
+    char me[256] = "";
+    C *slot[] = { &P.bg, &P.text, &P.bright, &P.muted, &P.muted2, &P.accent, &P.abright, &P.gold };
+    int off = argc == 2 && !strcmp(argv[1], "off"), good = off;
+    if (argc >= 10) {
+        good = !strcmp(argv[1], "sev") || !strcmp(argv[1], "galaxy");
+        kind = strcmp(argv[1], "sev") ? GALAXY : SEV;
+        for (int i = 0; i < 8; i++) good = good && colour(argv[2 + i], slot[i]);
+        /* "off" with colours behind it is what sevconf writes when it is off */
+        if (!strcmp(argv[1], "off")) off = good = 1;
+    }
+    if (!good) {
+        fputs("sevlive — a living background\n"
+              "  switch it on:   sevconf set look.live sev      (or galaxy)\n"
+              "  and off again:  sevconf set look.live off\n", argc == 2 && strstr(argv[1], "help") ? stdout : stderr);
+        return argc == 2 && strstr(argv[1], "help") ? 0 : 2;
+    }
+    if (off) strcpy(me, "off");
+    else for (int i = 1; i < 10; i++) { strncat(me, argv[i], 20); strcat(me, " "); }
+    if (me[strlen(me) - 1] == ' ') me[strlen(me) - 1] = 0;
+    if (!take_over(me)) return 0;
+
+    struct sigaction sa = { .sa_handler = on_signal };
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+    if (!(dpy = wl_display_connect(NULL))) { fputs("sevlive: no Wayland here\n", stderr); return 1; }
+    scene_setup();
+    struct wl_registry *reg = wl_display_get_registry(dpy);
+    wl_registry_add_listener(reg, &registry_l, NULL);
+    wl_display_roundtrip(dpy);
+    if (!comp || !shm || !shell) { fputs("sevlive: this compositor has no layer shell\n", stderr); return 1; }
+
+    const char *size = getenv("XCURSOR_SIZE");
+    struct wl_cursor_theme *theme = wl_cursor_theme_load(getenv("XCURSOR_THEME"), size && atoi(size) > 0 ? atoi(size) : 24, shm);
+    struct wl_cursor *c = theme ? wl_cursor_theme_get_cursor(theme, "left_ptr") : NULL;
+    if (c) {
+        arrow_img = c->images[0];
+        arrow = wl_compositor_create_surface(comp);
+        wl_surface_attach(arrow, wl_cursor_image_get_buffer(arrow_img), 0, 0);
+        wl_surface_commit(arrow);
+    }
+    /* outputs that were announced before the layer shell was */
+    for (Out *o = outs; o; o = o->next) if (!o->surf) wl_display_roundtrip(dpy);
+    for (Out *o = outs; o; o = o->next) if (!o->surf) out_done(o, o->wl);
+    ipc_open();
+
+    while (!stop) {
+        int wait = -1;
+        double t = now();
+        for (Out *o = outs; o; o = o->next) {
+            if (!o->ready || resting(o) || o->frame) continue;   /* no frame back: nobody is looking */
+            int left = o->last ? TICK - (int)((t - o->last) * 1000) : 0;
+            if (left <= 0) {
+                draw(o);
+                left = TICK;
+            }
+            if (wait < 0 || left < wait) wait = left;
+        }
+        while (wl_display_prepare_read(dpy)) wl_display_dispatch_pending(dpy);
+        if (wl_display_flush(dpy) < 0 && errno != EAGAIN) { wl_display_cancel_read(dpy); break; }
+        struct pollfd fd[2] = { { wl_display_get_fd(dpy), POLLIN, 0 }, { ipc, POLLIN, 0 } };
+        if (poll(fd, 2, wait) < 0) { wl_display_cancel_read(dpy); if (errno == EINTR) continue; break; }
+        if (fd[0].revents & POLLIN) { if (wl_display_read_events(dpy) < 0) break; }
+        else wl_display_cancel_read(dpy);
+        if (fd[0].revents & (POLLHUP | POLLERR)) break;          /* Sway is gone */
+        if (wl_display_dispatch_pending(dpy) < 0) break;
+        if (ipc >= 0 && fd[1].revents) ipc_event();
+    }
+    wl_display_disconnect(dpy);
+    return 0;
+}

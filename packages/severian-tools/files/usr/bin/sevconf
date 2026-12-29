@@ -237,9 +237,9 @@ derive() {
             split("cpu=cpu memory=ram custom/temp=temp disk=disk network=net bluetooth=bluetooth " \
                   "sway/language=layout pulseaudio=volume battery=battery custom/updates=updates " \
                   "backlight=brightness power-profiles-daemon=profile idle_inhibitor=awake mpris=media " \
-                  "sway/window=window tray=tray privacy=privacy", a, " ")
+                  "sway/window=window tray=tray privacy=privacy custom/rec=rec", a, " ")
             for (i in a) { split(a[i], b, "="); S[b[1]] = b[2] }
-            n = split("disk backlight power-profiles-daemon idle_inhibitor mpris sway/window tray privacy", a, " ")
+            n = split("disk backlight power-profiles-daemon idle_inhibitor mpris sway/window tray privacy custom/rec", a, " ")
             for (i = 1; i <= n; i++) EXTRA[a[i]] = 1
             G["cpu"] = G["memory"] = G["custom/temp"] = G["disk"] = 1
             G["network"] = G["bluetooth"] = G["sway/language"] = 2
@@ -273,7 +273,7 @@ derive() {
             print "bar.clock_interval\t" (V["bar.clock_format"] ~ /%[EO]?[ST]/ ? 1 : 60)
 
             ALL = V["bar.modules_left"] V["bar.modules_center"] V["bar.modules_right"]
-            print "bar.left_shown\t"   shown("bar.modules_left", "custom/sev sway/workspaces sway/mode sway/window mpris")
+            print "bar.left_shown\t"   shown("bar.modules_left", "custom/sev sway/workspaces sway/mode custom/rec sway/window mpris")
             print "bar.center_shown\t" shown("bar.modules_center", "")
             print "bar.right_shown\t"  shown("bar.modules_right", "tray privacy custom/updates idle_inhibitor " \
                 "cpu memory custom/temp disk network bluetooth sway/language power-profiles-daemon backlight pulseaudio battery")
@@ -352,9 +352,12 @@ derive() {
             # for the gradient by name.
             bd = V["look.backdrop"]
             own = V["look.wallpaper"] != "/usr/share/backgrounds/severian/fuligin.png"
-            print "look.backdrop_file\t" ((bd == "gradient" || (bd == "auto" && on && !own)) \
+            print "look.backdrop_file\t" ((bd == "gradient" || (bd == "auto" && (on || V["look.live"] != "off") && !own)) \
                 ? datadir "/backdrop-" V["look.bg"] "-" V["look.accent"] "-" V["look.gold"] ".png" \
                 : V["look.wallpaper"])
+            print "look.live_args\t" (V["look.live"] == "off" ? "off" : \
+                V["look.live"] " " V["look.bg"] " " V["look.text"] " " V["look.text_bright"] " " \
+                V["look.muted"] " " V["look.muted2"] " " V["look.accent"] " " V["look.accent_bright"] " " V["look.gold"])
         }
     '
 }

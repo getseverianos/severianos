@@ -4,7 +4,7 @@
   "position": "top",
   "height": 24,
   "spacing": 0,
-  "modules-left": ["custom/sev", "sway/workspaces", "sway/mode"],
+  "modules-left": ["custom/sev", "sway/workspaces", "sway/mode", "custom/rec"],
   "modules-center": ["clock"],
   "modules-right": ["custom/updates", "cpu", "memory", "custom/temp", "network", "bluetooth", "sway/language", "pulseaudio", "battery"],
 
@@ -37,6 +37,14 @@
         "weekdays": "<span color='#6f6a62'>{}</span>"
       }
     }
+  },
+  "custom/rec": {
+    "format": "{}",
+    "exec": "sevrec status",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "sevrec"
   },
   "custom/updates": {
     "format": "<span color='#6f6a62'>upd</span> {}",

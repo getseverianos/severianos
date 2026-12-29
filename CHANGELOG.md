@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- A living background made of characters: Sev, who blinks and follows the
+  pointer, or a galaxy. `sevconf set look.live sev`, or Super+Comma →
+  Appearance. It moves only on an empty workspace; with a window open it
+  stands still and uses no processor time. Off by default
+- `sevrec full` records the screen you are working on. With two screens it
+  used to wait forever for an answer to a question nobody saw
+- `sevrec full audio` records the whole screen with sound
+- A red dot in the bar while the screen is being recorded; click it to stop
+
 ## 0.9.1 — 2026-12-27
 
 - File dialogs, Thunar, the volume control and every other GTK program wear

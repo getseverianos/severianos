@@ -46,6 +46,7 @@ The finished ISO (`severianos-<VERSION>-x86_64.iso`) lands in `OUT_DIR`
 |-------------------------------|-----------------------------------------------------|
 | desktop defaults              | `packages/severian-config/files/etc/skel/.config/`  |
 | a tool                        | `packages/severian-tools/files/usr/bin/`            |
+| the living background (C)     | `packages/severian-live/source/`                    |
 | browser policies, start page  | `packages/severian-browser/files/`                  |
 | what the desktop installs     | `depends` in `packages/severian-desktop/PKGBUILD`   |
 | the installer                 | `packages/severian-installer/files/usr/bin/sevinstall` |

@@ -1,0 +1,23 @@
+# Maintainer: SeverianOS <https://github.com/getseverianos>
+pkgname=severian-live
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='A living background for SeverianOS, made of characters'
+arch=('x86_64')
+url='https://github.com/getseverianos'
+license=('GPL-3.0-or-later')
+depends=('glibc' 'wayland')
+options=('!debug')
+
+build() {
+    cp -r "$startdir/source" "$srcdir/live"
+    # Our own flags, not those of whoever builds it: with -march=native in
+    # makepkg.conf this would crash on every older machine.
+    make -C "$srcdir/live" CPPFLAGS='-D_FORTIFY_SOURCE=3' \
+        CFLAGS='-march=x86-64 -mtune=generic -O2 -pipe -fstack-protector-strong -fPIE' \
+        LDFLAGS='-pie -Wl,-z,relro,-z,now'
+}
+
+package() {
+    install -Dm755 "$srcdir/live/sevlive" "$pkgdir/usr/bin/sevlive"
+}

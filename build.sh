@@ -77,6 +77,9 @@ packages() {
             || die "signing does not work, so nothing was built – try: echo test | gpg -u $GPG_KEY --sign >/dev/null"
         ok "signing works"
     fi
+    # severian-live is the one package that is compiled
+    command -v gcc >/dev/null && command -v wayland-scanner >/dev/null \
+        || die "gcc or wayland-scanner missing – sudo pacman -S --needed base-devel wayland"
     export SEVERIAN_REPO_URL=$REPO_URL
     if [[ -n $GPG_KEY ]]; then export SEVERIAN_REPO_SIGLEVEL=Required; else export SEVERIAN_REPO_SIGLEVEL='Optional TrustAll'; fi
     for d in $(pkgdirs); do
