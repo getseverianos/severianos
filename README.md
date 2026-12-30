@@ -1,12 +1,18 @@
 # SeverianOS
 
-Arch Linux with a Sway desktop that is already set up.
+The Linux desktop with Sev in it.
 
-![The desktop on a ThinkPad T440p, with three tiled terminals and the bar on top](docs/screenshots/desktop.jpg)
+![Sev as the background: a large face made of characters follows the pointer, then a terminal opens and he falls asleep behind it](docs/screenshots/sev.webp)
 
-Sway, the bar, the launcher, the terminal, the browser and the login screen
-belong together from the first boot. It is built on a ThinkPad from 2013, for
-machines with AMD or Intel graphics.
+Sev lives in the background. He watches the screen you work on, sleeps behind
+your windows and looks worried when something is wrong. He never says a word
+unless you click him. Around him is Arch Linux with a finished Sway desktop:
+the bar, the launcher, the terminal, the browser and the login screen belong
+together from the first boot. It is built on a ThinkPad from 2013, for machines
+with AMD or Intel graphics.
+
+You can [meet him on the website](https://getseverianos.github.io/severianos/),
+where his real code runs in your browser.
 
 [Website](https://getseverianos.github.io/severianos/) ·
 [Download](https://github.com/getseverianos/severianos/releases/latest) ·
@@ -17,6 +23,13 @@ machines with AMD or Intel graphics.
 > Please report problems here, not on the Arch forums or bug tracker.
 
 ## What makes it different
+
+**You see it in his face.** Sev's expression changes when a service fails, the
+disk fills up or updates are waiting, and a click tells you why. The first login
+asks where you want him: in the background, or small at the left end of the bar.
+In the background he uses no processor time while a window is open.
+
+![Sev and the workspaces at the left end of the bar, the readings at the right end](docs/screenshots/bar.png)
 
 **If an update goes wrong, you start yesterday.** On btrfs, `sevupdate` takes a
 snapshot first, and the newest three are in the boot menu. The desktop comes up
@@ -36,17 +49,10 @@ sevconf undo
 A file you edited by hand is never overwritten. A file you never touched moves
 along with updates.
 
-**Sev.** The face at the left end of the bar changes when a service fails, the
-disk fills up or updates are waiting. He never says a word unless you click him.
-He can also be the background (`sevconf set look.live sev`): he watches the
-pointer, likes to be stroked, and goes to sleep when you open a window.
-
-![Sev as the background: a large face made of characters follows the pointer, then a terminal opens and he falls asleep behind it](docs/screenshots/sev.webp)
-
-![Sev and the workspaces at the left end of the bar, the readings at the right end](docs/screenshots/bar.png)
-
 **It stays small.** A fresh install of 0.9.0 uses 587 MiB after login, measured
 in a virtual machine with one terminal open. `sevbench` measures your own.
+
+![The desktop on a ThinkPad T440p, with three tiled terminals and the bar on top](docs/screenshots/desktop.jpg)
 
 ## What is on it
 
@@ -140,7 +146,7 @@ scripts/vm.sh live      # start it in QEMU
 | `packages/` | what an installed system gets: configuration, tools, installer, look |
 | `iso/` | the archiso profile of the live system |
 | `docs/` | [building](docs/building.md), [publishing](docs/publishing.md), [design](docs/design.md), [hardware](docs/hardware.md) |
-| `site/` | the website |
+| `site/` | the website; `scripts/sev-web.sh` rebuilds the Sev on it from sevlive's code |
 | `build.sh` | does everything; `./build.sh verify` checks what goes out |
 
 ## Security
