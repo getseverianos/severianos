@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Sev and the galaxy need less processor time
+- Sev follows the pointer while the screen is being recorded, and after it. Sway
+  does not report the position then, so he takes it from his own surface
 
 ## 0.9.2 — 2026-12-29
 

@@ -15,8 +15,9 @@
  * the protocol for recording the screen reports the position, and we never
  * ask it for a picture. Taking the pointer has a price: Sway then sees us and
  * not the empty workspace, so a click does not focus it and a window cannot be
- * dropped there. We do it only for the clicks on Sev, only while every visible
- * workspace is empty and there is nothing to drag, and pass the click on.
+ * dropped there. We do it for the clicks on Sev while every visible workspace
+ * is empty and there is nothing to drag, and while a recording keeps Sway from
+ * reporting the position. Clicks are passed on.
  *
  * What Sev knows he knows from Sway: which screen somebody works on, and that
  * a window came or went. How the system is doing he asks "sev mood" for.
@@ -87,7 +88,11 @@ static struct wl_cursor_image *arrow_img;
 static Out *outs, *under, *busy;     /* under the pointer; where somebody works */
 static double moved = -99;           /* when the pointer last did */
 static int kind;
+static int ipc = -1;         /* Sway, for questions and events */
 static int touch;            /* 1: we take the pointer */
+static int windows = 1;      /* 1: a visible workspace has one, or we do not know yet */
+static Out *seen_on;         /* the screen on which Sway last reported the pointer */
+static double lost;          /* since when it reports none, 0: it does, or never did */
 static Out *pressed_on;      /* the surface that has it then */
 static volatile sig_atomic_t stop;
 
@@ -249,6 +254,7 @@ static void surface_free(Out *o) {
     o->frame = NULL; o->layer = NULL; o->surf = NULL; o->was = NULL; o->scene.p = NULL; o->ready = 0;
     if (under == o) under = NULL;
     if (busy == o) busy = NULL;
+    if (seen_on == o) seen_on = NULL;
     if (pressed_on == o) pressed_on = NULL;
 }
 static void on_closed(void *d, struct zwlr_layer_surface_v1 *l) { (void)l; surface_free(d); }
@@ -333,8 +339,15 @@ static void pointer_off(Out *o) {
     if (under == o) { under = NULL; turn_heads(); }
 }
 
-static void eye_enter(void *d, struct ext_image_copy_capture_cursor_session_v1 *e) { (void)d; (void)e; }
-static void eye_leave(void *d, struct ext_image_copy_capture_cursor_session_v1 *e) { (void)e; pointer_off(d); }
+/* While something records the screen Sway paints the pointer into the picture
+   itself, and then says it has left every screen, although it is still there.
+   Afterwards it may take a while until it is reported again. */
+static void eye_enter(void *d, struct ext_image_copy_capture_cursor_session_v1 *e) { (void)e; seen_on = d; lost = 0; }
+static void eye_leave(void *d, struct ext_image_copy_capture_cursor_session_v1 *e) {
+    (void)e;
+    if (seen_on == d) { seen_on = NULL; lost = now(); }
+    if (pressed_on != d) pointer_off(d);     /* else the surface goes on telling us */
+}
 static void eye_position(void *d, struct ext_image_copy_capture_cursor_session_v1 *e, int32_t x, int32_t y) { (void)e; pointer_to(d, x, y); }
 static void eye_hotspot(void *d, struct ext_image_copy_capture_cursor_session_v1 *e, int32_t x, int32_t y) { (void)d; (void)e; (void)x; (void)y; }
 static const struct ext_image_copy_capture_cursor_session_v1_listener eye_l = { eye_enter, eye_leave, eye_position, eye_hotspot };
@@ -357,12 +370,23 @@ static void eyes(void) {
             pointer_off(o);
         }
     }
+    if (!open) { seen_on = NULL; lost = 0; }
+}
+
+/* We take the pointer when there is nothing to click but us, and for as long
+   as Sway cannot tell where it is: Sev should not go blind in a recording.
+   Clicks are passed on either way. */
+static void hold(void) {
+    int take = ipc >= 0 && (!windows || (lost > 0 && now() - lost > .4));
+    if (touch == take) return;
+    touch = take;
+    for (Out *o = outs; o; o = o->next) if (o->ready) { set_touch(o); wl_surface_commit(o->surf); }
 }
 
 /* What the surface itself is told, while it takes the pointer. On an older
    Sway this is all there is. */
 static void look_at(wl_fixed_t x, wl_fixed_t y) {
-    if (pressed_on && !pressed_on->eye)
+    if (pressed_on && pressed_on != seen_on)
         pointer_to(pressed_on, wl_fixed_to_double(x) * pressed_on->scale, wl_fixed_to_double(y) * pressed_on->scale);
 }
 static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) {
@@ -373,7 +397,7 @@ static void ptr_enter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_
 }
 static void ptr_leave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) {
     (void)d; (void)p; (void)serial; (void)s;
-    if (pressed_on && !pressed_on->eye) pointer_off(pressed_on);
+    if (pressed_on && pressed_on != seen_on) pointer_off(pressed_on);
     pressed_on = NULL;
 }
 static void ptr_motion(void *d, struct wl_pointer *p, uint32_t t, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)t; look_at(x, y); }
@@ -450,7 +474,7 @@ static int change_is(const char *body, const char *what) {
 }
 
 /* ── asking Sway which workspaces are empty ────────────────────────────── */
-static int ipc = -1, asked;
+static int asked;
 static double again[2];      /* when to ask once more, 0: not at all */
 
 static int ipc_say(uint32_t type, const char *body) {
@@ -532,11 +556,7 @@ static void ipc_read(const char *s) {
         }
     }
     turn_heads();
-    if (touch != !any) {
-        touch = !any;
-        for (Out *o = outs; o; o = o->next)
-            if (o->ready) { set_touch(o); wl_surface_commit(o->surf); }
-    }
+    windows = any;
 }
 
 static void ipc_event(void) {
@@ -566,8 +586,6 @@ gone:
     free(body);
     close(ipc);
     ipc = -1;
-    touch = 0;
-    for (Out *o = outs; o; o = o->next) if (o->ready) { set_touch(o); wl_surface_commit(o->surf); }
 }
 
 /* ── one of us at a time ───────────────────────────────────────────────── */
@@ -675,6 +693,7 @@ int main(int argc, char **argv) {
             else if (wait < 0 || left < wait) wait = left;
         }
         eyes();
+        hold();
         for (Out *o = outs; o; o = o->next) {
             if (!o->ready || resting(o) || o->frame) continue;   /* no frame back: nobody is looking */
             if (kind == SEV && t - mood_at > ASK) mood_ask();
