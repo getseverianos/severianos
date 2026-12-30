@@ -79,6 +79,8 @@ API(colour) void colour(int n, int v) {
 
 API(startle) void startle(int i) { S[i].start = 1; }
 API(worry) void worry(int on) { for (int i = 0; i < SCREENS; i++) S[i].worried = on; }
+static int glad;
+API(pet) void pet(int on) { glad = on; }
 API(pointer) void pointer(int i, int on, float x, float y, int gaze) {
     Scene *s = &S[i];
     s->mx = on ? x : -1; s->my = y;
@@ -93,6 +95,7 @@ API(frame) float frame(int i, float real, int up, float tired) {
     if (up && s->wake < .05f) s->start = 1;
     s->wake = cl(s->wake + (up ? real * 1.6f : -real * .8f), 0, 1);
     s->tired = tired;
+    if (glad) s->stroke = 2;              /* as if somebody stroked him all the time */
     scene_draw(s, &pic[i], real < .1f ? real : .1f);
 
     /* A canvas wants red first and colours that are not multiplied yet. Many

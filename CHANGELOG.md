@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Sev and the galaxy need less processor time
+
 ## 0.9.2 — 2026-12-29
 
 - The installer suggests btrfs, so updates can be taken back. On disks under

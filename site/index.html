@@ -462,14 +462,14 @@ sudo dd if=severianos-0.9.2-x86_64.iso of=/dev/sdX \
   mb.forEach(function (b) {
     b.addEventListener("mouseenter", function () { look(b.dataset.e); });
     b.addEventListener("mouseleave", function () { look(now); });
-    b.addEventListener("click", function () { now = b.dataset.e; press(mb, b); look(now); little.textContent = "(" + now + ")"; trouble(now === "°  °"); });
+    b.addEventListener("click", function () { now = b.dataset.e; press(mb, b); look(now); little.textContent = "(" + now + ")"; trouble(now === "°  °"); if (him) { him.pet(now === "^  ^" ? 1 : 0); rouse(); } });
   });
   sev.addEventListener("click", function () { little.textContent = "(—  —)"; setTimeout(function () { little.textContent = "(" + now + ")"; }, 180); });
 
   /* Sev on two screens. sev.wasm is the file sevlive draws with; what follows
      is what the rest of sevlive does: when he sleeps, where he looks, and that
      he stops completely when there is nothing to see. */
-  var W = 1280, H = 720, NAP = 180, TICK = 33;
+  var W = 1280, H = 720, NAP = 60, TICK = 33;
   var panes = all(".pane"), at = -1;     /* at: the screen with the terminal */
   var scr = panes.map(function (el) { return { el: el, ctx: $("canvas", el).getContext("2d"), still: 0, last: 0 }; });
   var mouse = null, moved = -99, seen = 0, looping = false, visible = true, cost = 0, turn = 0;
@@ -498,7 +498,7 @@ sudo dd if=severianos-0.9.2-x86_64.iso of=/dev/sdX \
     for (n = 0; n < 2; n++) {
       var i = turn; turn = 1 - turn;
       var s = scr[i], since = s.last ? t - s.last : TICK / 1000;
-      if (s.still > 25 || s.last && since * 1000 < Math.max(TICK, Math.min(100, cost * 6)) - 4) continue;
+      if (s.still > 25 || s.last && since * 1000 < Math.max(TICK, Math.min(100, cost * 4)) - 4) continue;
       s.last = t; paint(i, Math.min(.5, since));
       cost += ((secs() - t) * 1000 - cost) * .1;
       break;

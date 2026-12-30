@@ -84,11 +84,12 @@ static void wipe(Pic *q, int W) {
     q->n = 0;
 }
 
-/* light on light gets brighter but never clips to a flat white */
-static inline uint32_t lay(uint32_t d, int a, int r, int g, int b) {
-    int A = d >> 24, R_ = d >> 16 & 255, G = d >> 8 & 255, B = d & 255, k = 255 - a;
-    A = a + A * k / 255; R_ = r + R_ * k / 255; G = g + G * k / 255; B = b + B * k / 255;
-    return (uint32_t)A << 24 | R_ << 16 | G << 8 | B;
+/* light on light gets brighter but never clips to a flat white. Two channels at
+   a time in one number: this runs a million times for every picture. */
+static inline uint32_t lay(uint32_t d, uint32_t a, uint32_t ag, uint32_t rb) {
+    a += a >> 7;                         /* 0..256, so that >> 8 divides exactly */
+    return ((ag * a + (d >> 8 & 0xff00ff) * (256 - a)) & 0xff00ff00)
+         | ((rb * a + (d & 0xff00ff) * (256 - a)) >> 8 & 0xff00ff);
 }
 
 static void stamp(Scene *s, const uint8_t *g, int w, int h, float fx, float fy, C c, float k) {
@@ -97,12 +98,13 @@ static void stamp(Scene *s, const uint8_t *g, int w, int h, float fx, float fy, 
     k *= .30f + .70f * s->wake;          /* asleep it is dim: a terminal may be on top */
     float over = k > 1 ? k : 1;          /* above 1 the colour itself gets brighter */
     int K = 256 * (k > 1 ? 1 : k);
-    int r = cl(c.r * over, 0, 255), gg = cl(c.g * over, 0, 255), b = cl(c.b * over, 0, 255);
+    uint32_t ag = 255u << 16 | (uint32_t)cl(c.g * over, 0, 255);
+    uint32_t rb = (uint32_t)cl(c.r * over, 0, 255) << 16 | (uint32_t)cl(c.b * over, 0, 255);
     for (int j = 0; j < h; j++) {
         uint32_t *d = s->to->px + (y + j) * s->W + x;
         for (int i = 0; i < w; i++) {
             int a = *g++ * K >> 8;
-            if (a > 3) d[i] = lay(d[i], a, r * a / 255, gg * a / 255, b * a / 255);
+            if (a > 3) d[i] = lay(d[i], a, ag, rb);
         }
     }
     mark(s->to, x, y, w, h);
